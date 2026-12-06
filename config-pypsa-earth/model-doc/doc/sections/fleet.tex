@@ -10,7 +10,7 @@ In the following, overlaying an existing fleet with an investment optimisation i
 
 This section discusses the \textit{existing fleet} of coal, lignite, gas, oil, nuclear, biomass and geothermal plants that are in operation in the modelled countries.
 The scope is to include each plant by capacity, location, vintage, efficiency and operating limits.
-Note that wind and solar capacity is set in Section~\ref{sec:renewables}, hydropower in Section~\ref{sec:hydro}, and fuel and CO$_2$ prices in Section~\ref{sec:fuel}.
+Note that wind and solar capacity is set in Section~\ref{sec:renewables}, hydropower in Section~\ref{sec:hydro}, fuel prices in Section~\ref{sec:fuel} and CO$_2$ prices in Section~\ref{sec:co2}.
 
 \begin{figure}[htb]
   \centering
@@ -270,7 +270,7 @@ The commit's functionality is executed in rule \texttt{add\_electricity} as soon
   \includegraphics[width=\textwidth]{fleet_merit.pdf}
   \caption{Merit order of Germany's fossil and biomass plants; the capacity per fuel is the same in both panels.
   (a) PyPSA-Earth's default: one generator per fuel, new-plant efficiencies from technology-data, one world price per fuel, no CO$_2$ price.
-  (b) With the adjustments of this section: fleet efficiencies (\commit{cf1f4a14}), Germany's fuel prices (\commit{0261b769}), the EU CO$_2$ price of \SI{70.4}{USD/t} (\commit{84825e58}, Section~\ref{sec:fuel}) and three efficiency tranches per generator (\commit{25c6e095}); taken from the solved 2024 network.
+  (b) With the adjustments of this section: fleet efficiencies (\commit{cf1f4a14}), Germany's fuel prices (\commit{0261b769}), the EU CO$_2$ price of \SI{70.4}{USD/t} (\commit{84825e58}, Section~\ref{sec:co2}) and three efficiency tranches per generator (\commit{25c6e095}); taken from the solved 2024 network.
   Biomass runs at a fixed output whatever its cost (Figure~\ref{fig:fleetenvelope}).}
   \label{fig:fleetmerit}
 \end{figure}

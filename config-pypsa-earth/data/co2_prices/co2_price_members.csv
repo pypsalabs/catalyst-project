@@ -1,0 +1,55 @@
+# Members of the schemes of co2_price_outlook.csv. key = a country code as in calibration/2024/co2_prices.csv, or a GADM
+# level-1 id of a state (the keys of data/market_zones/market_zones.csv); a state row prices the plants of the buses
+# that lie in the state (scripts/build_co2_prices.py), the rest of the country keeps the country's value.
+# EU_ETS: the countries the 2024 table prices with the EU ETS, plus Switzerland (linked) and the UK (UK ETS; the UK and
+# the EU agreed in May 2025 to work towards linking). RGGI: the participating states as listed by RGGI Inc. in 2026
+# (Virginia resumed participation in July 2026; Pennsylvania does not participate).
+scheme,key,name
+EU_ETS,AT,Austria
+EU_ETS,BE,Belgium
+EU_ETS,BG,Bulgaria
+EU_ETS,HR,Croatia
+EU_ETS,CY,Cyprus
+EU_ETS,CZ,Czechia
+EU_ETS,DK,Denmark
+EU_ETS,EE,Estonia
+EU_ETS,FI,Finland
+EU_ETS,FR,France
+EU_ETS,DE,Germany
+EU_ETS,GR,Greece
+EU_ETS,HU,Hungary
+EU_ETS,IE,Ireland
+EU_ETS,IT,Italy
+EU_ETS,LV,Latvia
+EU_ETS,LT,Lithuania
+EU_ETS,LU,Luxembourg
+EU_ETS,NL,Netherlands
+EU_ETS,PL,Poland
+EU_ETS,PT,Portugal
+EU_ETS,RO,Romania
+EU_ETS,SK,Slovakia
+EU_ETS,SI,Slovenia
+EU_ETS,ES,Spain
+EU_ETS,SE,Sweden
+EU_ETS,NO,Norway
+EU_ETS,IS,Iceland
+EU_ETS,CH,Switzerland
+EU_ETS,GB,United Kingdom
+CHINA,CN,China
+JAPAN,JP,Japan
+KOREA,KR,Korea
+CANADA,CA,Canada
+SINGAPORE,SG,Singapore
+WCI,US.5_1,California
+WCI,US.48_1,Washington
+RGGI,US.7_1,Connecticut
+RGGI,US.8_1,Delaware
+RGGI,US.20_1,Maine
+RGGI,US.21_1,Maryland
+RGGI,US.22_1,Massachusetts
+RGGI,US.30_1,New Hampshire
+RGGI,US.31_1,New Jersey
+RGGI,US.33_1,New York
+RGGI,US.40_1,Rhode Island
+RGGI,US.46_1,Vermont
+RGGI,US.47_1,Virginia

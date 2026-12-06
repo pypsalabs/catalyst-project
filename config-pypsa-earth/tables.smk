@@ -14,6 +14,10 @@
 #                                            demand_shift (hours by which a part's load runs later than the country's)
 #   calibration/<demand_year>/demand.csv     demand of a run with another demand year (overlay.zero: 2050)
 #   calibration/<horizon>/demand.csv         demand_<horizon>: the demand of a planning horizon (myopic)
+#   calibration/<horizon>/co2_prices.csv     co2_prices_<horizon>: the CO2 prices of a planning horizon (fork option
+#                                            co2: horizon_prices; scripts/build_co2_pathway.py). A run of a country
+#                                            with states that have a price of their own (the US) gets them as rows
+#                                            per clustered bus: rule catalyst_co2_prices, scripts/build_co2_prices.py
 #   calibration/<year>/envelope/<variant>/   conventional_<carrier>_<attr>: the operating envelope of the existing fleet
 #   data/hvdc/                               dc_ratings, dc_projects
 #   misc-quarter1/geothermal/build/          supply_curve_egs: the EGS potential per cell
@@ -62,7 +66,7 @@ _SOURCES = {
 def _national_table(w):
     if w.table in _SOURCES:
         return _SOURCES[w.table]
-    horizon = re.fullmatch(r"(demand|cfe_share)_(\d{4})", w.table)
+    horizon = re.fullmatch(r"(demand|cfe_share|co2_prices)_(\d{4})", w.table)
     if horizon:
         return f"{_CAL}/{horizon.group(2)}/{horizon.group(1)}.csv"
     return f"{_ENVELOPE}/{w.table[len('conventional_'):]}.csv"
@@ -86,7 +90,7 @@ rule catalyst_statistics:
     output:
         STATISTICS + "{table}.csv",
     wildcard_constraints:
-        table="|".join(sorted(_SOURCES)) + r"|demand_\d{4}|cfe_share_\d{4}|conventional_[A-Za-z]+_p_(min|max)_pu",
+        table="|".join(sorted(_SOURCES)) + r"|demand_\d{4}|cfe_share_\d{4}|co2_prices_\d{4}|conventional_[A-Za-z]+_p_(min|max)_pu",
     run:
         if len(input) == 1:
             copy2(input[0], output[0])
@@ -114,6 +118,38 @@ rule catalyst_market_zones:
     shell:
         "python " + _HERE + "/scripts/build_market_zones.py --simplified {input.simplified} --busmap {input.busmap} "
         "--gadm {input.gadm} --table {input.zones} --out {output} > {log} 2>&1"
+
+
+# CO2 prices of a planning horizon for a run of a country in which states have a price of their own (the keys with a
+# dot in data/co2_prices/co2_price_members.csv: California, Washington, the RGGI states): the state rows become rows per
+# clustered bus of the run. Every other run takes the plain copy of rule catalyst_statistics.
+def _countries_with_state_prices():
+    import pandas as pd
+
+    keys = pd.read_csv(f"{_HERE}/data/co2_prices/co2_price_members.csv", comment="#").key   # cwd = the fork root
+    return {k.split(".")[0] for k in keys if "." in k}
+
+
+if set(config.get("countries", [])) & _countries_with_state_prices():
+
+    rule catalyst_co2_prices:
+        input:
+            table=f"{_CAL}/{{year}}/co2_prices.csv",
+            simplified="networks/" + RDIR + f"elec_s{config['scenario']['simpl'][0]}.nc",
+            busmap="resources/" + RDIR
+            + f"bus_regions/busmap_elec_s{config['scenario']['simpl'][0]}_{config['scenario']['clusters'][0]}.csv",
+            gadm="resources/" + RDIR + "shapes/gadm_shapes.geojson",
+        output:
+            STATISTICS + "co2_prices_{year}.csv",
+        wildcard_constraints:
+            year=r"\d{4}",
+        log:
+            "logs/" + RDIR + "catalyst_co2_prices_{year}.log",
+        shell:
+            "python " + _HERE + "/scripts/build_co2_prices.py --table {input.table} --simplified {input.simplified} "
+            "--busmap {input.busmap} --gadm {input.gadm} --out {output} > {log} 2>&1"
+
+    ruleorder: catalyst_co2_prices > catalyst_statistics > copy_statistics
 
 
 ruleorder: catalyst_statistics > copy_statistics

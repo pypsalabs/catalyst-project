@@ -7,6 +7,7 @@ technologies are cleared across all archetypes").
     pixi run python ../../config-pypsa-earth/scripts/clear_market.py init <market> <year0> [<stage> ...]
     pixi run python ../../config-pypsa-earth/scripts/clear_market.py step <market> <Y> <Ynext> <stage> [<stage> ...]
                                                                           [--exogenous <csv>]
+    pixi run python ../../config-pypsa-earth/scripts/clear_market.py fixed <market> <stage>
 
 The market <market> is the overlay suffix (all `<R>-myopic` stages form the market `myopic`); its state lives in
 results/learning/<market>/market_<year>.csv, one file per planning horizon, read by the palette costs of that year
@@ -24,7 +25,8 @@ horizons before Y, and the cost factor of horizon Y
 - New capacity of horizon Y = extendable assets of the solved networks of every stage of the pathway,
   p_nom_opt - p_nom_min, counted where p_nom_opt >= existing_capacities.threshold_capacity (what the next horizon
   carries over), per CSV row through its carriers (Generator, incl. supply-curve tranches; StorageUnit x max_hours
-  for energy-learning rows); rows of one pool add up (sofc-cc -> sofc). Only modelled builds count (no scaling to
+  for energy-learning rows); rows of one pool add up (sofc-cc -> sofc; the pool's factor applies to the fuel
+  cell part of sofc-cc, its capture adder does not learn: build_palette_costs.py). Only modelled builds count (no scaling to
   the world, decision 2026-10-14); the header records the stages and their share of 2024 world demand. Committed
   plants (fixed, build year in the future) are not counted: they are in Q0 through pipeline_gw. Retirements do
   not reduce Q.
@@ -43,6 +45,11 @@ horizons before Y, and the cost factor of horizon Y
 - Branches (catalyst.branch: {from: <parent>, year: Y}, merge_config.py): `init <market> <year0> <stages>` of a
   branch copies the parent market's market_<Y>.csv and steps over the parent's solved networks of Y with the
   branch's own multiplier, so market_<year0> is the branch's first own state.
+
+- Fixed cost factors (catalyst.learning: fixed of the stage, with catalyst.cost_factors; merge_config.cost_factors):
+  `fixed <market> <stage>` writes market_<year>.csv for every planning horizon of the stage with the factors of the
+  overlay as given, no market step: nothing is read from a solved network, the capacity columns stay at the
+  reference. run.sh calls it before every run of such a stage; `init` and `step` refuse such a stage.
 
 A file is rewritten only when its content changes: an identical rewrite would make Snakemake re-run every later
 horizon of every stage (run.sh uses --rerun-triggers mtime input).
@@ -172,7 +179,31 @@ def write(df, header, out):
     return True
 
 
+def is_fixed(stage):
+    return merge_config.stage_config("overlay", stage)["catalyst"].get("learning") == "fixed"
+
+
+def fixed(market, stage):
+    """Market files of a stage whose cost factors are given (catalyst.learning: fixed): one per planning horizon."""
+    cfg = merge_config.stage_config("overlay", stage)
+    if cfg["catalyst"].get("learning") != "fixed":
+        raise ValueError(f"{stage}: not a stage with catalyst.learning: fixed")
+    if cfg["catalyst"]["scenario"] != market:
+        raise ValueError(f"{stage}: its market is '{cfg['catalyst']['scenario']}', not '{market}'")
+    for year, factors in merge_config.cost_factors(cfg).items():
+        df = initial(palette.read())
+        df["factor"] = [factors[(p, c)] for p, c in zip(df.pool, df.component)]
+        df["capex"] = (df.capex_ref * df.factor).round(4)
+        write(df, [f"learning market '{market}': cost factors of horizon {year} as given in overlay.{market}.yaml "
+                   "(catalyst: learning: fixed, cost_factors); no market step, the capacity columns are the reference",
+                   "capex = capex_ref x factor",
+                   "written by config-pypsa-earth/scripts/clear_market.py fixed; inputs: technology_assumptions.csv, the overlay"],
+              path(market, year))
+
+
 def init(market, year0, stages=()):
+    if any(is_fixed(s) for s in stages):
+        raise ValueError(f"market '{market}' has fixed cost factors (catalyst.learning: fixed): no market step")
     br = merge_config.stage_config("overlay", stages[0])["catalyst"].get("branch") if stages else None
     if br:
         # a branch: the parent market's state at the branch year, then the branch's own step over the parent's
@@ -201,6 +232,8 @@ def init(market, year0, stages=()):
 def step(market, year, year_next, stages, exogenous=None):
     import pypsa
 
+    if any(is_fixed(s) for s in stages):
+        raise ValueError(f"market '{market}' has fixed cost factors (catalyst.learning: fixed): no market step")
     rows = palette.read()
     by_key = {r["technology"]: r for r in rows}
     pools = palette.learning_pools(rows)
@@ -270,6 +303,8 @@ if __name__ == "__main__":
         del args[i:i + 2]
     if args[:1] == ["init"]:
         init(args[1], int(args[2]), args[3:])
+    elif args[:1] == ["fixed"]:
+        fixed(args[1], args[2])
     elif args[:1] == ["step"]:
         step(args[1], int(args[2]), int(args[3]), args[4:], exogenous)
     else:

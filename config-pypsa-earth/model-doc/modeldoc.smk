@@ -65,6 +65,8 @@
 #                       regions (share_regions), the table per country (table -> build/cfe_share.tex); they read the topic
 #                       directory misc-quarter1/datacentre-demand (build it first: its Snakefile, then `model_tables`)
 #                       and calibration/<year>/cfe_share.csv
+#   modeldoc_co2_table  the CO2 prices per planning horizon (scripts/table_co2_prices.py -> build/co2_prices.tex) from
+#                       calibration/<year>/co2_prices.csv, the tables the model reads (section CO2 Prices)
 #   modeldoc_yaml       the options the document quotes, cut out of the config files as YAML code blocks
 #                       (scripts/yaml_snippets.py -> build/yaml/<name>.yaml, \\yamlblock in doc/main.tex)
 #   modeldoc_commit_stats  lines added / removed per cited fork commit, printed by \commit (scripts/commit_stats.py
@@ -645,6 +647,19 @@ rule modeldoc_cfe_table:
         "scripts/table_cfe_share.py"
 
 
+rule modeldoc_co2_table:
+    input:
+        tables=[P(f"../calibration/{y}/co2_prices.csv") for y in [2024, 2030, 2035, 2040, 2045, 2050]],
+    output:
+        os.path.join(BUILD, "co2_prices.tex"),
+    params:
+        calibration=P("../calibration"),
+    resources:
+        mem_mb=500,
+    script:
+        "scripts/table_co2_prices.py"
+
+
 rule modeldoc_pdf:
     input:
         circuits=os.path.join(BUILD, "circuit_ways.tex"),
@@ -661,6 +676,7 @@ rule modeldoc_pdf:
                                                    "renew_capacity.pdf", "renew_cf.pdf", "renew_classes.pdf",
                                                    "cfe_datacentres.pdf", "cfe_buyers.pdf", "cfe_share_map.pdf", "cfe_share_regions.pdf"]],
         cfe=os.path.join(BUILD, "cfe_share.tex"),
+        co2=os.path.join(BUILD, "co2_prices.tex"),
         demand=[os.path.join(FIG, "demand_placement.pdf"), os.path.join(FIG, "demand_population.pdf")],
         grid=[os.path.join(BUILD, "grid_expansion.tex"), os.path.join(FIG, "grid_expansion.pdf")],
     output:

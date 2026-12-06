@@ -1,0 +1,60 @@
+# CO2 prices of the planning horizon 2050, USD2024/tCO2 (scripts/build_co2_pathway.py from
+# calibration/2024/co2_prices.csv and data/co2_prices/; README "CO2 prices per horizon")
+# country = a country code, or the GADM level-1 id of a state whose plants have a price of their own
+country,price,source
+DE,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+FR,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+PL,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+NL,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+BE,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+AT,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+CZ,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+DK,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+IE,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+LU,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+IT,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+ES,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+PT,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+SE,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+FI,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+GR,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+RO,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+HU,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+BG,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+SK,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+HR,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+SI,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+LT,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+LV,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+EE,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+CY,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+NO,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+IS,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+CH,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+GB,174.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+CA,126.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+NZ,33.6,2024 value held (no predicted price path): NZ ETS 2024 average ~55 NZD/t
+KR,75.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+SG,32.7,"Singapore carbon tax (NCCS): 45 SGD in 2026-27, lower end of 50-80 SGD by 2030"
+JP,105.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+MX,3.2,2024 value held (no predicted price path): federal carbon tax on fossil fuels ~ 3 EUR/t (natural gas exempt); pilot ETS without price
+CL,5.4,2024 value held (no predicted price path): green tax 5 USD/t on thermal plants > 50 MW
+CO,5.4,2024 value held (no predicted price path): carbon tax ~ 25000 COP/t on fuels (natural gas for power exempt)
+KZ,1.1,2024 value held (no predicted price path): KAZ ETS ~ 500 KZT/t
+UA,1.1,2024 value held (no predicted price path): CO2 tax 30 UAH/t
+ZA,0.0,2024 value held (no predicted price path): carbon tax 190 ZAR/t but Eskom exempt until 2026 and 60-95 % allowances
+CN,34.0,"IEA GEC Model Documentation 2025, Table 2.4, Stated Policies"
+US,0.0,2024 value held (no predicted price path): no federal price; RGGI (~15 USD) and California (~35 USD) cover ~20 % of load and are omitted at CONUS level
+US.5_1,67.9,"California: California Auction Reserve Price (CARB): 27.94 USD in 2026, +5 % per year above inflation to 2045"
+US.48_1,67.9,"Washington: California Auction Reserve Price (CARB): 27.94 USD in 2026, +5 % per year above inflation to 2045"
+US.7_1,32.7,"Connecticut: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.8_1,32.7,"Delaware: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.20_1,32.7,"Maine: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.21_1,32.7,"Maryland: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.22_1,32.7,"Massachusetts: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.30_1,32.7,"New Hampshire: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.31_1,32.7,"New Jersey: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.33_1,32.7,"New York: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.40_1,32.7,"Rhode Island: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.46_1,32.7,"Vermont: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"
+US.47_1,32.7,"Virginia: RGGI Cost Containment Reserve, first trigger (RGGI Inc.): 19.50 USD/short ton in 2027, +7 % per year to 2037"

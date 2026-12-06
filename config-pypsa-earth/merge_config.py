@@ -4,6 +4,7 @@ Build models/pypsa-earth/config.yaml for one run.sh stage and print its Snakemak
 
     pixi run python ../../config-pypsa-earth/merge_config.py <kind> <stage> <out.yaml> [<planning horizon>]
     pixi run python ../../config-pypsa-earth/merge_config.py horizons <stage>     (myopic: prints the horizons)
+    pixi run python ../../config-pypsa-earth/merge_config.py learning <stage>     (prints fixed, market or nothing)
 
 kind = prenetwork : statistics.yaml < config.<stage>.yaml; target networks/<stage>/elec_s{simpl}_{clusters}_ec_l{ll}_{opts}.nc
 kind = overlay    : stage <R>-<scen> = statistics.yaml < config.<R>.yaml < overlay.<scen>.yaml (deep merge), run.name =
@@ -37,6 +38,13 @@ at a time).
 Learning (catalyst.learning: true in the overlay, e.g. overlay.myopic.yaml): catalyst.learning_market =
 results/learning/<scen>/market_{year}.csv, the learning market of all <R>-<scen> stages (scripts/clear_market.py);
 assumptions.smk makes it an input of the palette costs of every year after costs.year.
+Fixed cost factors (catalyst.learning: fixed with catalyst.cost_factors, e.g. overlay.egs80.yaml): no market step; the
+market files of the overlay carry the factors of the overlay as given (scripts/clear_market.py fixed, called by run.sh
+before every run of such a stage). cost_factors = {pool: factor} or {pool: {component: factor}} for every horizon, or
+{year: {...}} with one such set per horizon; factor = CAPEX the model sees / CAPEX of technology_assumptions.csv, the
+`factor` column of a market file; pools and components not named keep 1 (cost_factors() checks the names). With
+scenario.planning_horizons of one year such a stage is solved straight from the 2024 system (README "Fixed cost
+factors and single-year stages").
 Parts of a country (catalyst: tables: region: <KEY> in config.<R>.yaml, e.g. US West / US East, both countries: [US]):
 tables.smk overlays calibration/<year>/regions/<KEY>/ on the national tables; stage_table() returns a table as such a
 stage sees it, for the scripts that compare a stage with its statistics (README "US West / US East").
@@ -170,10 +178,15 @@ def stage_config(kind, stage):
             apply_palette(cfg, stage)
         check_market_zones(cfg, stage)
         check_cfe_shares(cfg, stage)
+        check_co2_prices(cfg, stage)
         if cat.get("learning"):
             if not cat.get("palette") or cfg.get("foresight") != "myopic":
                 raise ValueError(f"{stage}: catalyst.learning needs catalyst.palette and foresight: myopic")
             cat["learning_market"] = MARKET.format(scen=scen)
+            if cat["learning"] == "fixed":
+                cost_factors(cfg)   # the names are checked before anything runs
+            elif cat.get("cost_factors"):
+                raise ValueError(f"{stage}: catalyst.cost_factors needs catalyst.learning: fixed")
     elif kind == "assumptions":
         cfg = {"run": {"name": "assumptions"}, "custom_rules": [SMK]}
     else:
@@ -261,6 +274,16 @@ def check_market_zones(cfg, stage):
               f"not read them (catalyst: cfe: zones: statistics); the buyers are matched per country", file=sys.stderr)
 
 
+def check_co2_prices(cfg, stage):
+    """Stop when a stage prices CO2 per planning horizon (co2: horizon_prices) and a horizon has no table."""
+    if not (cfg.get("co2") or {}).get("horizon_prices"):
+        return
+    for year in cfg.get("scenario", {}).get("planning_horizons") or []:
+        if not os.path.exists(os.path.join(HERE, "calibration", str(year), "co2_prices.csv")):
+            sys.exit(f"merge_config: {stage}: no calibration/{year}/co2_prices.csv for the planning horizon {year} "
+                     f"(scripts/build_co2_pathway.py writes 2025, 2030, ..., 2050)")
+
+
 def check_cfe_shares(cfg, stage):
     """Stop when a stage with 24/7 CFE buyers reads their share from the table (catalyst: cfe: share: statistics) and a
     country of the stage has no row in it for one of the horizons with a buyer."""
@@ -292,6 +315,42 @@ def apply_palette(cfg, stage):
             print(f"merge_config: {c} is a supply-curve technology of the palette but the overlay has no "
                   f"supply_curves.{c} block; it is not built in stage {stage}", file=sys.stderr)
     cfg["supply_curves"] = {c: v for c, v in curves.items() if c in tranches}
+
+
+def cost_factors(cfg):
+    """{year: {(pool, component): factor}} of a stage with catalyst.learning: fixed, for its planning horizons.
+
+    catalyst.cost_factors is {pool: factor} (all components of the pool) or {pool: {component: factor}}, valid for
+    every horizon, or {year: such a set} with one entry per horizon. Pools and components are those of the learning
+    market (palette.learning_pools: the advanced rows that learn, e.g. egs with drilling and plant; sofc-cc is a member
+    of sofc and takes its factor on the fuel cell part). Anything not named has the factor 1."""
+    cat = cfg.get("catalyst") or {}
+    given = cat.get("cost_factors") or {}
+    horizons = [int(y) for y in cfg["scenario"]["planning_horizons"]]
+    pools = {p: [c["component"] for c in v["components"]] for p, v in palette.learning_pools(palette.read()).items()}
+    members = {m: p for p, v in palette.learning_pools(palette.read()).items() for m in v["members"] if m != p}
+    by_year = given and all(isinstance(k, int) or str(k).isdigit() for k in given)
+    if by_year:
+        sets = {int(k): v or {} for k, v in given.items()}
+        if sorted(sets) != sorted(horizons):
+            raise ValueError(f"catalyst.cost_factors per year {sorted(sets)} must name the planning horizons {horizons}")
+    else:
+        sets = {y: given for y in horizons}
+    out = {}
+    for year, one in sets.items():
+        out[year] = {(p, c): 1.0 for p, comps in pools.items() for c in comps}
+        for pool, value in one.items():
+            if pool not in pools:
+                hint = f" ({pool} takes the factor of its pool {members[pool]})" if pool in members else ""
+                raise ValueError(f"catalyst.cost_factors: {pool!r} is not a learning pool {sorted(pools)}{hint}")
+            value = value if isinstance(value, dict) else {c: value for c in pools[pool]}
+            for comp, f in value.items():
+                if comp not in pools[pool]:
+                    raise ValueError(f"catalyst.cost_factors: {pool} has no component {comp!r} ({pools[pool]})")
+                if isinstance(f, bool) or not isinstance(f, (int, float)) or f <= 0:
+                    raise ValueError(f"catalyst.cost_factors: {pool} {comp}: {f!r} is not a positive number")
+                out[year][(pool, comp)] = float(f)
+    return out
 
 
 def network_stem(cfg):
@@ -344,6 +403,10 @@ def target_of(kind, stage, cfg, horizon=None):
 if __name__ == "__main__":
     if sys.argv[1] == "horizons":
         print(" ".join(str(y) for y in horizons(sys.argv[2])))
+        sys.exit()
+    if sys.argv[1] == "learning":   # how the advanced technologies' costs of a stage are set (run.sh)
+        v = stage_config("overlay", sys.argv[2])["catalyst"].get("learning")
+        print("fixed" if v == "fixed" else "market" if v else "")
         sys.exit()
     if sys.argv[1] == "parent":   # the stage whose prepared inputs a stage starts from (run.sh copy_parent), or nothing:
         # the parent of a branch, else <R>-<catalyst.inputs_from>

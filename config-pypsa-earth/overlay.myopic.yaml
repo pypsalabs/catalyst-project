@@ -31,7 +31,13 @@ load_options:
   horizon_totals: true   # demand profiles per horizon: tables demand_<horizon>.csv = calibration/<horizon>/demand.csv
                                                                                        # (build_demand_profiles_horizon)
 co2:
-  emission_prices_by_country: true   # table co2_prices.csv: 2024 CO2 prices, no path yet
+  emission_prices_by_country: true   # table co2_prices.csv: the 2024 CO2 prices, in the prepared network
+  horizon_prices: true               # since 2026-12-06: every planning horizon moves all emitting units to the prices of
+                                     # co2_prices_<horizon>.csv = calibration/<horizon>/co2_prices.csv (add_brownfield_elec;
+                                     # scripts/build_co2_pathway.py). A path only where one is predicted: EU ETS countries, UK
+                                     # and Switzerland, China, Singapore, the plants in California, Washington and the RGGI
+                                     # states (prices per bus, tables.smk catalyst_co2_prices), Japan, Korea, Canada; every
+                                     # other country keeps its 2024 value. README "CO2 prices per horizon"
 
 calibration:            # fork: scripts/calibrate_network.py, applied in prepare_network
   enable: true

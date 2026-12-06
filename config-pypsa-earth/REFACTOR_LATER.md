@@ -11,6 +11,94 @@ Pointer to this file: `CLAUDE.md` (Conventions), so every agent session in this 
 Add new items here (problem, target, what has to change with it, why it belongs in a sweep), and put anything an item
 leaves undecided under "Questions to ask before a sweep is planned".
 
+Items N to Q (added 2026-12-04; K, L, M and O are done, see below; N and N2 are postponed, see their notes) are the next steps of the results page (Catalyst Results, tab "Next steps"; source
+`models/pypsa-earth/results/z3-1126/figures/workflow/build_next.py`), in the order they are to be worked on. Two
+points of that tab are not repeated here: the rest of the world (already in the model as the ten group runs) and
+the transmission grid (items F, G, H). They are modelling steps, not only refactors of the fork, and come before
+the older items A to J.
+
+### N. Fuel cells with carbon capture are not 100 % clean (noted 2026-12-04)
+
+**Problem.** `sofc-cc` has a capture rate of 0.978, so 2.2 % of the gas CO₂ is emitted, but `overlay.cfe.yaml`
+lists it under `clean_carriers` (marked ASSUMPTION): its output counts fully towards the buyers' 24/7 CFE score and
+the grid's clean share.
+
+**Target.** Account for what is still emitted: either a clean share below one per MWh in `scripts/cfe.py`, or the
+residual emissions offset or counted against the buyer.
+
+**Postponed (decided 2026-12-06): not worked on now; taken up only if results show signs that it matters.** The
+residual is about 8 kg CO₂ per MWh (336 kg without capture); offsetting it at 300 to 600 EUR/t would add roughly 2.5
+to 5 USD/MWh, which is unlikely to change what is built. Signs to watch for in results: buyers' portfolios that rest
+mainly on fuel cells with capture (the residual then scales with all of their demand; with the minimum load of item M
+the buyers' fuel cells generate about 2.5 times as much as before), a visible share of the buyers' emissions in the
+totals of the results page, or a reviewer's question whether gas with capture counts as carbon-free at all (a
+definitional choice that matters more than the 2.2 %; upstream methane is not in the model for any gas plant).
+
+### N2. Fuel cells: buyers' purchases with capture make the variant without capture cheaper (noted 2026-12-06)
+
+**Problem.** `sofc-cc` and `sofc` share one learning pool, so what the 24/7 CFE buyers build with capture lowers the
+cost of the fuel cell without capture, which the grid then builds where CO₂ is not priced (run of 26 Nov: India and
+China, emissions above the reference by 2045).
+
+**Postponed (decided 2026-12-06): no change; judged by whether it shows up again.** There is no engineering basis
+for separate pools (the same stacks from the same factories; the capture part already has its own, fixed cost,
+item L), and the spillover is the study's mechanism. Which variant the grid builds is decided by the carbon price:
+with the adder fixed at 640 USD/kW, capture pays from roughly 70 USD/t at full load (own calculation). Signs to watch
+for after the next pathway run (18 % learning, fixed capture adder, minimum load, carbon prices of item O): the grid
+building fuel cells without capture in volume, emissions of a region above its reference, North-West Europe's grid
+switching away from the capture variant (its CO₂ price of 70.4 USD/t is at the break-even). If they appear, the
+levers are the carbon price of the reference (item O) or a scenario without new unabated fuel cells, not a split
+pool.
+
+### P. Result metrics (noted 2026-12-04)
+
+**Problem.** The post-processing reports capacities, generation, CO₂ and learning, but not the metrics the findings
+are to be stated in so that they line up with the literature.
+
+**Target.** Computed per archetype from the reference and the catalytic pathway:
+- indirect against direct impact: tonnes avoided system-wide per tonne avoided by the buyer (SOW §1.1, Joule 2025);
+- catalysed emission reductions: Mt CO₂ avoided through learning (SOW §1.2, Breakthrough Energy ECTF 2023);
+- marginal abatement cost: $ per tonne of CO₂ avoided (SOW);
+- total addressable market: market size of each advanced technology, per archetype (SOW);
+- green premium reduction: cost gap to the incumbent closed by learning (ECTF 2023);
+- transition efficiency: Mt CO₂ per billion $ invested (Rhodium TAF 2026).
+
+### Q. Scenario additions (noted 2026-12-04)
+
+**Problem.** Only the reference and the 24/7 CFE catalyst pathway exist; the SOW allows up to five scenarios per
+archetype.
+
+**Target.** Overlays for, on the catalytic side (technology breakthroughs of SOW §1.2):
+- advanced baseload breakthrough: rapid cost decline of small modular reactors (SOW: 4,000 EUR/kW);
+- advanced geothermal breakthrough: faster drilling (diamond drill bits);
+- DAC breakthrough: direct air capture at 150 EUR/tCO₂ by 2040; needs a decision on whether gas plus removal counts
+  as carbon-free for the buyers, DAC is not in the model today.
+
+The SOW's solid oxide fuel cell breakthrough is left out (decided 2026-12-03; the base case is already too
+favourable: items L to N, and item K, done).
+
+And as other starting points for the comparison, on the reference side:
+- high carbon price: well above today's prices (builds on item O);
+- renewable cost: higher or lower than assumed;
+- abundant fossil fuels: price dumping as the world phases out;
+- weather year: another year, e.g. an El Niño year (`misc-quarter1/weather-years/`).
+
+### R. An edit of `technology_assumptions.csv` rebuilds every stage's plant list (noted 2026-12-06)
+
+**Problem.** The cost table of the base year is rewritten whenever `technology_assumptions.csv` is newer (rule
+`palette_costs`, `--rerun-triggers mtime`), also when the edit does not change a single number in it (a learning rate,
+a minimum load). `build_powerplants` takes that cost table as an input (lifetimes from the cost table), the resource
+cells take the plant list, and so one CSV edit reruns the plant list (10 min for Japan, 47 to 80 min for the US
+halves and China) and everything after it. Seen on the Japan tests of 5 and 6 Dec 2026. Only the steps from
+`add_electricity` on need the palette (availability, minimum load, extendable carriers).
+
+**Target.** A CSV edit reruns what reads the changed values and nothing before it: e.g. the cost table written only
+when its content changes, or the plant list reading its lifetimes from a table of its own.
+
+**Also seen there.** A stage that takes its prepared inputs from a parent (`catalyst: inputs_from`, `run.sh
+copy_parent`) gains nothing when the parent predates the statistics tables of the sweep of 2026-11-16 or the resource
+classes: Japan's `JP-ref` dates from 2026-11-08, so every new Japan stage rebuilt its inputs in full.
+
 ### A. Tranche factors come from a table, not from numbers in the config (noted 2026-11-16)
 
 **Problem.** `calibration: efficiency_spread` in `statistics.yaml` holds five numbers typed in by hand from
@@ -228,6 +316,65 @@ is finalised. Do not pick an answer yourself and do not bury them in the plan.**
   of Brazil's potential. The one region where onshore wind is tight is North-West Europe (42 % of the potential used,
   120 of 246 class generators at their limit, 40 % of the potential on forest), where wind in managed forest is common
   practice. The letters of the other items are kept.
+
+## Done: item O, CO2 prices per planning horizon where a price is predicted (2026-12-06)
+
+A table per horizon (`calibration/<year>/co2_prices.csv`, `scripts/build_co2_pathway.py`) and two fork options, not yet
+committed: `co2: horizon_prices` (`add_brownfield_elec` moves all emitting units to the horizon's prices) and rows per
+bus in the price table (states with a scheme; `tables.smk` `catalyst_co2_prices`, `scripts/build_co2_prices.py`).
+Paths only from sources that describe enacted or scheduled policy: IEA stated policies for the EU ETS countries, the
+UK, Switzerland and China (and Japan, Korea, Canada), Singapore's carbon tax, California's price floor for the plants
+in California and Washington, the RGGI trigger price for the plants of its eleven states. India, Brazil and the rest
+of the US stay at 0. Values, rules and tests: README "CO2 prices per horizon"; model doc section "CO2 Prices".
+Left open, to be taken up if results call for it: California's charge on imported power (the model lets generation
+move to neighbouring states); the market forecasts for Europe, about twice the IEA's path by 2035, as an alternative;
+state prices in the calibrated 2024 runs; clusters that straddle a state border (item F would remove most of it);
+China's price applied in full although allowances are handed out per MWh. **No result on disk has these prices.**
+
+## Done: item M, fuel cells are always on with a minimum load (2026-12-06)
+
+`technology_assumptions.csv`, rows `sofc` and `sofc-cc`: `min_load` 0.4 (availability 0.9 unchanged), so a unit
+produces between 40 % and 90 % of its capacity in every hour and is never off. No code change (the column was already
+wired, Gen IV uses it). Basis: the stack has to stay hot (around 60 thermal cycles per life, cold start over four
+hours: Nousch et al. 2021, Hanasaki et al. 2014); 40 % is the lower end of Bloom's load-following tests (white paper
+Feb 2024, a vendor's test on one unit; the 1.4 GW behind the cost series ran as baseload). No ramp limit (three-hour
+steps), constant efficiency. Open in it: the plant with capture is probably less flexible; a floor of 0.5 for it
+(air separation unit, IEAGHG report 2012/6) was found in a search summary only and could not be read at the source
+(PDF too large for the fetch tool, a download needs the maintainer's go), so both rows have 0.4. Planned shutdowns and
+wear from load cycling are not represented. Tested on Japan with two throwaway stages (README "Minimum load of fuel
+cells"): buyers' copies and carried-over units keep the floor, both horizons optimal; the buyers' fuel cells run at a
+capacity factor of 0.48 instead of 0.21 and are no longer off for 4,770 hours. **No result on disk has it.**
+
+## Done: item L, no learning on the carbon capture part of fuel cells (2026-12-05)
+
+`technology_assumptions.csv`, row `sofc-cc`: a second component `capture` at rate 0 with `capex_share_2` 0.135 (the
+640 $/kW adder of 4,740). The pool factor of `sofc` now applies to the fuel cell's 4,100 $/kW only, cost of a year =
+4,100 x factor + 640; before, the whole CAPEX took the factor. No new model logic and no fork change:
+`build_palette_costs.py` already sums a row's components and leaves a component the pool's market does not have at
+its CSV cost; `palette.learning_pools` now refuses such a component unless the CSV states a rate of 0. The market
+files (`clear_market.py`) do not change. Builds with and without capture still count towards one cumulative capacity.
+Reasons (NETL 2022, DOE/NETL-2022-3259, read 2026-12-05): capture = oxy-combustion of the unused fuel, CO2 drying,
+purification and compression; the air separation unit (194 $/kW) and the purification unit (137 $/kW) are nearly
+80 % of the 423 $/kW (2018 dollars) of plant cost that capture adds; both are standard industrial equipment; NETL
+prices the purification unit and the oxy-combustor as initial commercial offerings and calls fuel cell and
+oxy-combustion unproven at commercial scale; no fuel cell with capture was found in operation. The level of the adder
+stays 640 $/kW and is uncertain in both directions (first-of-a-kind pricing above, 650 MW single trains below what
+smaller plants would pay); with no learning it is about half the plant's cost by 2050, so it is a number for a
+sensitivity. At the deployment of the run of 26 Nov and 18 %, the plant with capture would cost 3,049 / 2,374 / 1,510
+/ 1,226 $/kW for 2035 to 2050 (whole plant learning: 2,785 / 2,004 / 1,005 / 678). **No result on disk has it**; the
+2030 costs are unaffected, every later horizon changes.
+
+## Done: item K, fuel cells learn at 18 % (2026-12-04)
+
+`technology_assumptions.csv`, rows `sofc` and `sofc-cc`: `learning_rate` 0.30 -> 0.18, basis `decided` (the value inside both ranges that argue for a lower rate). The 30 % was the
+fit to Bloom Energy's product cost alone (8 values, 2.5 doublings, one firm); in the pathway of 26 Nov it took fuel
+cells from 4,100 to 124 $/kW by 2050. The value is argued in the fuel cell section of the technology assumptions
+document from `misc-quarter1/technology-costs/sofc_model_rate.py`: the fit weighed against comparable technologies
+(16 to 21 %), the volume at which NETL's mature plant is reached (19 to 13 % for 50 to 300 GW), and Bloom's prices
+as a check (18 to 22 % if the quote of 7,000-8,000 $/kW belongs to 100 MW, more if to a later fleet). No fork change:
+`clear_market.py` reads the CSV at every market step; only the `sofc` row's number is read (the pool row). At the
+deployment of the run of 26 Nov the cost path would be 2,409 / 1,734 / 870 / 586 $/kW for 2035 to 2050 (was 1,577 /
+874 / 253 / 124). **No result on disk has the new rate**; a pathway has to be rerun from 2030. Still no cost floor.
 
 ## Done: item H, cap on grid build-out (2026-11-23)
 

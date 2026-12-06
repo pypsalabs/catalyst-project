@@ -28,6 +28,12 @@
 #                     PATHWAY_UNTIL=<year> stops after that horizon (the trunk of branched sensitivities). A branch
 #                     overlay (catalyst.branch, e.g. pathway:cfeext:JP) solves only the horizons after the branch year,
 #                     starting from the parent stage's solved network, with its market seeded from the parent's.
+#                     Fixed cost factors (overlay with catalyst.learning: fixed and cost_factors, e.g. <R>-egs80 of
+#                     overlay.egs80.yaml; README "Fixed cost factors and single-year stages"): no market step. Before
+#                     every run of such a stage scripts/clear_market.py fixed writes its market files from the overlay
+#                     (rewritten only when a factor changed), and the stage is always handed to Snakemake, so a changed
+#                     factor re-solves the affected horizons. Run it as a plain stage (<R>-<scen>) or as
+#                     pathway:<scen>:<R1>,<R2>,... (several regions, horizon by horizon; no market step, no learning plot).
 #   Rest-of-world groups (config.<G>.yaml with catalyst.single_node, from scripts/select_countries.py) run as
 #   prestage:<G> <G> <G>-now <G>-zero; their overlay target is the solved network itself.
 # Constraints enforced here: no Snakemake parallelism (-c1 -j1), the whole process tree capped at MEM_MAX
@@ -156,14 +162,16 @@ copy_parent() {   # $1 = stage: start from a copy of the prepared inputs of the 
   parent=$($RUN python "$HERE/merge_config.py" parent "$run" 2>/dev/null) || return 0
   [ -n "$parent" ] && [ -d "resources/$parent" ] && [ -d "networks/$parent" ] || return 0
   cp -a "resources/$parent" "resources/$run" && cp -a "networks/$parent" "networks/$run" || return 0
+  # ... and the parent's brownfield networks of those horizons: the stage makes its own (they would be rebuilt anyway,
+  # the cost tables being newer; a single-year stage must never start from the parent's network of the pathway)
   for y in $($RUN python "$HERE/merge_config.py" horizons "$run" 2>/dev/null); do
-    rm -f "resources/$run/costs_${y}_elec.csv" "resources/$run/statistics/cost_overrides_${y}.csv"
+    rm -f "resources/$run/costs_${y}_elec.csv" "resources/$run/statistics/cost_overrides_${y}.csv" "networks/$run"/*_"${y}".nc
   done
   log "[$run] resources/$run/ and networks/$run/ copied from the stage $parent (prepared inputs; own cost tables)"
 }
 
 run_stage() {   # $1 = stage name (see header); HORIZON=<year> (pathway): target that horizon's solved network
-  local run="$1" kind tag target slog rc attempt netwait wd rule
+  local run="$1" kind tag target slog rc attempt netwait wd rule fixed=
   kind=$(stage_kind "$run"); run="${run#dashboard:}"
   tag="$run"; [ "$kind" = dashboard ] && tag="dashboard_$run"
   slog="$LOGDIR/$tag.log"
@@ -171,8 +179,16 @@ run_stage() {   # $1 = stage name (see header); HORIZON=<year> (pathway): target
   # build config.yaml for this stage and derive its target (merge_config.py prints the target)
   target=$($RUN python "$HERE/merge_config.py" "$kind" "$run" "$PE/config.yaml" ${HORIZON:+"$HORIZON"} 2>>"$slog") || { log "[$run] merge_config.py failed, see $slog"; return 1; }
   cp "$PE/config.yaml" "$LOGDIR/config.$tag.yaml"
-  # a document is re-edited, a pathway horizon may have a new market file: let Snakemake decide
-  if [ -f "$target" ] && [ "$kind" != assumptions ] && [ -z "${HORIZON:-}" ]; then log "[$run] $target exists, skip"; return 0; fi
+  # cost factors given in the overlay (catalyst.learning: fixed): the market files of the stage's horizons are written
+  # from the overlay, and only when their content changes
+  if [ "$kind" = overlay ] && [ "$($RUN python "$HERE/merge_config.py" learning "$run" 2>>"$slog")" = fixed ]; then
+    fixed=1
+    $RUN python "$HERE/scripts/clear_market.py" fixed "${run##*-}" "$run" >> "$slog" 2>&1 \
+      || { log "[$run] clear_market.py fixed FAILED, see $slog"; return 1; }
+    log "[$run] fixed cost factors: $(grep -oE 'clear_market: (wrote .*|.* unchanged)$' "$slog" | tail -1)"
+  fi
+  # a document is re-edited, a pathway horizon may have a new market file, fixed cost factors may have been edited: let Snakemake decide
+  if [ -f "$target" ] && [ "$kind" != assumptions ] && [ -z "${HORIZON:-}" ] && [ -z "$fixed" ]; then log "[$run] $target exists, skip"; return 0; fi
   if [ "$kind" = overlay ]; then copy_parent "$run"; link_resources "${run%-*}" "$run"; fi
   attempt=0; netwait=0
   while [ "$attempt" -lt 3 ]; do
@@ -212,7 +228,7 @@ run_stage() {   # $1 = stage name (see header); HORIZON=<year> (pathway): target
     rc=$?
     kill "$wd" 2>/dev/null; wait "$wd" 2>/dev/null
     log "[$run] attempt $attempt finished rc=$rc; $(grep -o 'SCOPE memory.peak=.*' "$slog" | tail -1)"
-    if [ -f "$target" ] && { [ -z "${HORIZON:-}" ] || [ "$rc" -eq 0 ]; }; then   # pathway: the target may predate this attempt
+    if [ -f "$target" ] && { { [ -z "${HORIZON:-}" ] && [ -z "$fixed" ]; } || [ "$rc" -eq 0 ]; }; then   # pathway, fixed factors: the target may predate this attempt
       log "[$run] SUCCESS $target ($(du -h "$target" | cut -f1)); free $(free_gb) GB"
       # resources/<run>/bus_regions/ must describe networks/<run>/ (busmap index/values, region names, clustered x/y =
       # member mean). 2026-09-20: the scenario runs shared resources/<R> through a directory symlink and rewrote the
@@ -258,7 +274,7 @@ run_world() {   # world page over all solved networks, same memory scope as the 
 }
 
 run_pathway() {   # $1 = pathway:<scen>:<R1>,<R2>,... (see header)
-  local spec="${1#pathway:}" scen r s i y ynext slog horizons=() stages=() regions=()
+  local spec="${1#pathway:}" scen r s i y ynext slog fixed= horizons=() stages=() regions=()
   scen="${spec%%:*}"; IFS=, read -ra regions <<< "${spec#*:}"
   [ -n "$scen" ] && [ ${#regions[@]} -gt 0 ] && [ "$spec" != "$scen" ] || { log "[pathway] usage: pathway:<scen>:<R1>,<R2>,..."; return 1; }
   for r in "${regions[@]}"; do
@@ -270,8 +286,14 @@ run_pathway() {   # $1 = pathway:<scen>:<R1>,<R2>,... (see header)
   [ ${#horizons[@]} -gt 0 ] || { log "[pathway $scen] no planning horizons (merge_config.py horizons ${stages[0]}), see $slog"; return 1; }
   log "[pathway $scen] stages ${stages[*]}, horizons ${horizons[*]}${LEARNING_EXOGENOUS:+, exogenous $LEARNING_EXOGENOUS}"
   echo "######## [pathway $scen] $(date) ########" >> "$slog"
-  $RUN python "$HERE/scripts/clear_market.py" init "$scen" "${horizons[0]}" "${stages[@]}" >> "$slog" 2>&1 \
-    || { log "[pathway $scen] clear_market.py init FAILED, see $slog"; return 1; }
+  # cost factors given in the overlay (catalyst.learning: fixed): no market to clear; run_stage writes the market files
+  [ "$($RUN python "$HERE/merge_config.py" learning "${stages[0]}" 2>>"$slog")" = fixed ] && fixed=1
+  if [ -z "$fixed" ]; then
+    $RUN python "$HERE/scripts/clear_market.py" init "$scen" "${horizons[0]}" "${stages[@]}" >> "$slog" 2>&1 \
+      || { log "[pathway $scen] clear_market.py init FAILED, see $slog"; return 1; }
+  else
+    log "[pathway $scen] fixed cost factors (catalyst.learning: fixed): no market step"
+  fi
   for i in "${!horizons[@]}"; do
     y="${horizons[$i]}"
     for s in "${stages[@]}"; do
@@ -281,6 +303,7 @@ run_pathway() {   # $1 = pathway:<scen>:<R1>,<R2>,... (see header)
     [ -n "$ynext" ] || break
     # PATHWAY_UNTIL=<year>: stop after that horizon (e.g. the trunk of branched sensitivities)
     if [ -n "${PATHWAY_UNTIL:-}" ] && [ "$y" -ge "$PATHWAY_UNTIL" ]; then log "[pathway $scen] PATHWAY_UNTIL=$PATHWAY_UNTIL: stop after $y"; break; fi
+    [ -n "$fixed" ] && continue
     log "[pathway $scen] market step: builds of $y -> costs of $ynext"
     "${SCOPE[@]}" \
       $RUN python "$HERE/scripts/clear_market.py" step "$scen" "$y" "$ynext" "${stages[@]}" \
@@ -288,6 +311,7 @@ run_pathway() {   # $1 = pathway:<scen>:<R1>,<R2>,... (see header)
       || { log "[pathway $scen] clear_market.py step $y FAILED, see $slog"; return 1; }
     log "[pathway $scen] $(grep -oE 'clear_market: (wrote .*|.* unchanged)$' "$slog" | tail -1)"
   done
+  [ -n "$fixed" ] && { log "[pathway $scen] SUCCESS (fixed cost factors, no learning plot)"; return 0; }
   $RUN python "$HERE/scripts/plot_learning.py" "$scen" >> "$slog" 2>&1 \
     && log "[pathway $scen] SUCCESS, results/learning/$scen/learning.png" \
     || { log "[pathway $scen] plot_learning.py FAILED, see $slog"; return 1; }

@@ -1,0 +1,43 @@
+\subsection{CO$_2$ Prices}\label{sec:co2}
+The model adds a CO$_2$ price to the marginal cost of every plant that emits: the price times the emission intensity of the fuel, divided by the efficiency of the plant.
+The base year 2024 uses the prices of that year per country (\texttt{calibration/\allowbreak 2024/\allowbreak co2\_prices.csv}), for example \SI{70.4}{USD/t} in the countries of the EU emissions trading system.
+For the planning horizons from 2030 on, a price changes only where a published source that describes enacted or scheduled policy states a path.
+Every other country keeps its value of 2024, which is zero in India, Brazil and most of the United States.
+This is pessimistic on purpose: a price that is merely hoped for does not enter the reference.
+
+Table~\ref{tab:co2prices} lists the prices, in US dollars of 2024 per tonne.
+The paths rest on four sources:
+\begin{itemize}[nosep,leftmargin=*]
+  \item \textbf{EU ETS countries, Switzerland, United Kingdom, China.} The Stated Policies Scenario of the International Energy Agency, which contains existing and scheduled carbon pricing schemes and their reforms, gives prices for electricity in 2035, 2040 and 2050 \citep{ieagec2025}: 89, 92 and \SI{174}{USD/t} for the European Union and 22, 26 and \SI{34}{USD/t} for China. Japan, Korea and Canada take their rows of the same table.
+  \item \textbf{Singapore.} The carbon tax is \SI{45}{SGD/t} in 2026 and 2027, and the government aims at 50 to \SI{80}{SGD/t} by 2030 \citep{nccs2026}. The model takes the lower end and holds it after 2030, because no later rate is announced.
+  \item \textbf{California and Washington.} The price floor of California's cap-and-invest programme, the auction reserve price, is \SI{27.94}{USD/t} in 2026 and rises by 5\,\% a year above inflation; the programme runs to 2045 \citep{carb2026}. Washington's floor follows the same rule, and the two programmes are being linked. The model follows the floor to 2045 and holds it afterwards.
+  \item \textbf{States of the Regional Greenhouse Gas Initiative.} The first trigger price of the cost containment reserve is \SI{19.50}{USD} per short ton in 2027 and rises by 7\,\% a year; the schedule and the cap are defined to 2037 \citep{rggi2025}. The model follows the trigger to 2037 and holds it afterwards. The eleven states are Connecticut, Delaware, Maine, Maryland, Massachusetts, New Hampshire, New Jersey, New York, Rhode Island, Vermont and Virginia.
+\end{itemize}
+
+\begin{table}[htb]
+  \centering\small\setlength{\tabcolsep}{5pt}
+  \caption{CO$_2$ prices in the base year and in the planning horizons, in USD of 2024 per tonne.
+  The last column names what the path follows; a dash marks a region without a predicted price, which keeps its value of 2024.}
+  \label{tab:co2prices}
+  \input{../build/co2_prices.tex}
+\end{table}
+
+Between the years a source states, the price is linear, and the path of a country starts at its value of 2024.
+The state programmes of the United States count from 2030 on, so the calibrated runs of 2024 do not contain them.
+Schedules in nominal money (Singapore, the Regional Greenhouse Gas Initiative) are converted to dollars of 2024 with an inflation of 2\,\% a year, which is an assumption.
+
+In the model the prepared network carries the prices of 2024 (rule \texttt{prepare\_network}, option \texttt{co2:\allowbreak\ emission\_prices\_by\_country}).
+In every planning horizon the rule \texttt{add\_brownfield\_elec} then moves all emitting plants to the prices of that horizon: the existing fleet, the plants that can be built, the plants carried over from earlier horizons and the plants of the 24/7 CFE buyers (option \texttt{co2:\allowbreak\ horizon\_prices}).
+Each plant records the price that is in its marginal cost, so only the difference is added.
+The tables are \texttt{calibration/\allowbreak <year>/\allowbreak co2\_prices.csv}, written by \texttt{scripts/\allowbreak build\_co2\_pathway.py} from the two tables of \texttt{data/\allowbreak co2\_prices}.
+
+A state's price applies to the plants that stand in the state.
+The model knows plants per clustered bus, so a bus takes the price of the state that holds most of its load, and the table of a run lists such buses with their own price (\texttt{scripts/\allowbreak build\_co2\_prices.py}, rule \texttt{catalyst\_co2\_prices}).
+
+What the prices are and are not:
+\begin{itemize}[nosep,leftmargin=*]
+  \item The floor of California and the trigger of the Regional Greenhouse Gas Initiative are rules of the programmes, not forecasts; auction prices can lie above them.
+  \item California also charges its price on imported electricity, which the model does not: plants in neighbouring states can supply California without the price.
+  \item A cluster that reaches across a state border has one price; the log of the rule gives the share of load this concerns.
+  \item China hands out allowances per unit of output, which blunts the price at the margin; this is why the value of 2024 is zero. The model applies the agency's price in full from 2030 on.
+\end{itemize}

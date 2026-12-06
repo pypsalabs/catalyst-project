@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: CC0-1.0
+#
+# Learning-outcome case "c30sofc" (batch of 2026-12-06, README "Learning outcomes at 2040"): the reference of 2040,
+# solved in one step from the calibrated 2024 system, with fuel cells (the fuel cell part; the capture adder of 640 USD/kW stays) at 30 % of its cost and the other advanced technologies at 100 %.
+# One of eleven cases: c100 (all at the cost of technology_assumptions.csv), c50all / c30all (all four advanced
+# technologies at 50 % / 30 % of it) and c50<tech> / c30<tech> (one technology at 50 % / 30 %, the others at 100 %);
+# tech = egs, sofc, iron, gen4. A factor acts on the investment cost (overlay.egs80.yaml explains the mechanism).
+inherit: ref
+
+scenario:
+  planning_horizons: [2040]
+
+catalyst:
+  inputs_from: c100    # the prepared inputs of <R>-c100, built with today's assumptions: run c100 first
+  learning: fixed
+  cost_factors:
+    sofc: 0.3

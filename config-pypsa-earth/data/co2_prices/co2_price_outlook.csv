@@ -1,0 +1,47 @@
+# CO2 price paths of the pathway's planning horizons (scripts/build_co2_pathway.py -> calibration/<year>/co2_prices.csv).
+# Only where a non-aspirational source states a price (decided 2026-12-06); every key not covered by a scheme below
+# keeps its value of calibration/2024/co2_prices.csv in every year (India, Brazil, the US outside the listed states: 0).
+#
+# One row = one anchor of a scheme (the members of a scheme: co2_price_members.csv).
+#   value, unit    as published; unit = USD2024/t (already real), USD/t, USD/short ton or SGD/t (nominal of `year`)
+#   growth, until  a programme rule: the value rises by `growth` per year from `year` to `until`;
+#                  growth_basis = real (above inflation) or nominal. After `until`, and after a scheme's last anchor,
+#                  the price is held in real terms.
+#   start          first year the scheme counts in the model (blank: every year after 2024). The US state schemes
+#                  count from 2030: the calibrated 2024 runs leave them out (decided 2026-12-06).
+# Between anchors the price is linear in USD2024, starting from the key's 2024 value. Nominal values are brought to
+# 2024 dollars with 2 % inflation per year (ASSUMPTION, build_co2_pathway.py INFLATION).
+#
+# Sources (model doc, section "CO2 Prices"):
+#   iea   IEA (2025), Global Energy and Climate Model Documentation 2025, Table 2.4 "CO2 prices for electricity in
+#         selected regions by scenario", Stated Policies Scenario (existing or scheduled schemes and reforms), USD 2024
+#   nccs  National Climate Change Secretariat Singapore, Carbon Tax (page updated 2026-07-09): S$45/tCO2e for 2026 and
+#         2027, "with a view to reaching S$50-80/tCO2e by 2030"; the trajectory from 2028 is under review (parliamentary
+#         reply of 2026-08-05). The model takes the lower end, S$50.
+#   carb  California Air Resources Board: Auction Reserve Price 27.94 USD per allowance in 2026, rising by 5 % plus
+#         inflation per year; programme extended through 2045 (AB 1207 / SB 840, 2025). Washington's floor is 27.92 USD
+#         in 2026 with the same rule, and the two states signed a linkage agreement in July 2026 (ICAP).
+#   rggi  RGGI Inc., Program Review (Third Program Review, 2025 Model Rule, effective 2027-01-01): first tier of the
+#         Cost Containment Reserve triggers at 19.50 USD per short ton in 2027, rising 7 % per year; table to 2037, the
+#         cap of later years is held at its 2037 level.
+scheme,year,value,unit,growth,growth_basis,until,start,source,note
+EU_ETS,2035,89,USD2024/t,,,,,iea,European Union
+EU_ETS,2040,92,USD2024/t,,,,,iea,European Union
+EU_ETS,2050,174,USD2024/t,,,,,iea,European Union
+CHINA,2035,22,USD2024/t,,,,,iea,China
+CHINA,2040,26,USD2024/t,,,,,iea,China
+CHINA,2050,34,USD2024/t,,,,,iea,China
+JAPAN,2035,39,USD2024/t,,,,,iea,Japan
+JAPAN,2040,61,USD2024/t,,,,,iea,Japan
+JAPAN,2050,105,USD2024/t,,,,,iea,Japan
+KOREA,2035,52,USD2024/t,,,,,iea,Korea
+KOREA,2040,62,USD2024/t,,,,,iea,Korea
+KOREA,2050,75,USD2024/t,,,,,iea,Korea
+CANADA,2035,126,USD2024/t,,,,,iea,Canada
+CANADA,2040,126,USD2024/t,,,,,iea,Canada
+CANADA,2050,126,USD2024/t,,,,,iea,Canada
+SINGAPORE,2026,45,SGD/t,,,,,nccs,carbon tax rate of 2026 and 2027
+SINGAPORE,2027,45,SGD/t,,,,,nccs,carbon tax rate of 2026 and 2027
+SINGAPORE,2030,50,SGD/t,,,,,nccs,lower end of the range of 50 to 80 SGD by 2030
+WCI,2026,27.94,USD/t,0.05,real,2045,2030,carb,Auction Reserve Price (price floor) of California; Washington's is 27.92
+RGGI,2027,19.50,USD/short ton,0.07,nominal,2037,2030,rggi,first-tier trigger price of the Cost Containment Reserve

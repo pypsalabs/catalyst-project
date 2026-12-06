@@ -1733,9 +1733,11 @@ run.sh pathway:myopic:SG,CA,OCE
   its own overlay and with it its own market.
 - **Pools** (`technology-assumptions/scripts/palette.py`, `learning_pools`): every advanced, buildable CSV row with
   a learning rate: Gen IV (plant, 10 %), iron-air (energy, 15 %), EGS (drilling 15 % on 67.5 % of the CAPEX,
-  surface plant 10 % on 32.5 %), SOFC (plant, 30 %). SOFC-CC shares SOFC's pool (CSV column `learning_pool`):
-  their builds add up and SOFC-CC's whole CAPEX, capture adder included, takes the pool factor (decision
-  2026-10-14). VRFB and the CO2 battery are not in the default mix and do not learn.
+  surface plant 10 % on 32.5 %), SOFC (plant, 18 % since 2026-12-04, 30 % in every run before). SOFC-CC shares SOFC's pool (CSV column `learning_pool`):
+  their builds add up (decision 2026-10-14). Since 2026-12-05 the pool factor applies to SOFC-CC's fuel cell part only:
+  the capture adder (640 of 4,740 $/kW, CSV `learning_on_2` capture at rate 0, `capex_share_2` 0.135) does not
+  learn, cost of a year = 4,100 x factor + 640 (`build_palette_costs.py`; in every run before, the whole CAPEX took
+  the factor). The market files do not change with it. VRFB and the CO2 battery are not in the default mix and do not learn.
 - **Wright's law**: `factor = max(Q / Q0, 1) ** log2(1 − learning rate)`, `CAPEX = CSV CAPEX × factor`, no floor
   (decision 2026-10-14), never above 1. FOM is written as % of CAPEX and follows; VOM, fuel and efficiency do not
   learn.
@@ -1834,6 +1836,166 @@ What the rest of the world builds is an assumption of the market, set per overla
 - **Plots**: `scripts/plot_branches.py <R> <scen>...` (with `scripts/summarise_cfe.py`): advanced power and energy
   capacity as stacked areas, learning factors, CFE premium, one panel or line per sensitivity, x = year →
   `results/learning/<R>-branches/{power,energy,learning,premium}.{png,pdf}` and the tables behind them.
+
+## CO2 prices per horizon (2026-12-06)
+
+Until now the pathway held the 2024 CO2 prices in every horizon. Now every planning horizon has its own table,
+`calibration/<year>/co2_prices.csv`, and a price changes only where a published source that describes enacted or
+scheduled policy states a path (decided 2026-12-06). Every other country keeps its 2024 value: India, Brazil and the
+US outside the states below stay at 0. USD2024 per tonne:
+
+| | 2024 | 2030 | 2035 | 2040 | 2045 | 2050 | path from |
+|---|---|---|---|---|---|---|---|
+| EU ETS countries, Switzerland, UK | 70.4 (UK 69.3) | 80.5 | 89 | 92 | 133 | 174 | IEA GEC Model Documentation 2025, Table 2.4, Stated Policies (2035, 2040, 2050) |
+| China | 0 | 12 | 22 | 26 | 30 | 34 | same table |
+| Singapore | 18.4 | 32.7 | 32.7 | 32.7 | 32.7 | 32.7 | carbon tax: 45 SGD in 2026-27, lower end of "50-80 SGD by 2030" (NCCS), held after |
+| California, Washington (plants there) | 0 | 32.6 | 41.7 | 53.2 | 67.9 | 67.9 | California's auction reserve price: 27.94 USD in 2026, +5 % a year above inflation, programme to 2045 (CARB) |
+| eleven RGGI states (plants there) | 0 | 23.4 | 29.7 | 32.7 | 32.7 | 32.7 | first trigger of the cost containment reserve: 19.50 USD/short ton in 2027, +7 % a year to 2037 (RGGI Inc.) |
+| Japan / Korea / Canada (rest of world) | 2.2 / 6.5 / 58.4 | 22 / 31 / 95 | 39 / 52 / 126 | 61 / 62 / 126 | 83 / 68 / 126 | 105 / 75 / 126 | IEA, same table |
+
+- **Rules** (`scripts/build_co2_pathway.py`, `data/co2_prices/co2_price_outlook.csv` + `co2_price_members.csv`): linear
+  between the years a source states, starting at the key's 2024 value; held after a programme's last defined year;
+  nominal schedules (Singapore, RGGI) brought to 2024 dollars with 2 % inflation a year (ASSUMPTION); the US state
+  schemes count from 2030 (the calibrated 2024 runs leave them out, as before). `--check` prints the table. The script
+  rewrites a table only when its content changes.
+- **RGGI** has eleven states: Virginia resumed participation in July 2026 (RGGI Inc.). They hold 16.4 % of US East's
+  demand, California and Washington 47.4 % of US West's (EIA state shares).
+- **Per horizon** (fork option `co2: horizon_prices`, on in `overlay.myopic.yaml`, so in `ref`, `cfe` and the
+  fixed-factor stages): the prepared network carries the 2024 prices as before; `add_brownfield_elec` moves every
+  emitting generator and storage unit to the horizon's table (existing fleet, candidates, units carried over, buyers'
+  copies). Each unit records the price in its marginal cost (column `co2_price`), only the difference is added; a
+  network prepared before the column existed is taken to carry the 2024 table. `merge_config.py` stops a stage whose
+  horizon has no table.
+- **Per state** (fork: a price table may carry rows per bus, which replace the country's price): for a run of a country
+  with state rows, `tables.smk` rule `catalyst_co2_prices` = `scripts/build_co2_prices.py` turns them into rows per
+  clustered bus, with the bus and GADM functions of `build_market_zones.py`: a cluster takes the price of the state
+  that holds most of its load. Every other run takes the plain copy. On the laptop's base runs (load placement there
+  predates the EIA state shares, so the numbers will differ on z3): US West 9 of 20 clusters priced, California 97 %
+  and Washington 93 % of their load at the price; US East 9 of 30 clusters, New York 87 %, Virginia 85 %, the other
+  nine states 100 %; about 6 % of load in each half lies in a cluster that got another price than its own state's.
+- **Tested** (no full run): the fork's functions on copies of existing networks (US West: gas at a California bus
+  carries 12.9 USD/MWh of CO2 cost in 2030, at an unpriced bus none; 2030 -> 2035 -> 2035 again consistent; a Japan
+  network prepared before the column existed moves from 2.2 to 61.0); a Singapore reference pathway for 2030 and 2035
+  through the real rules (throwaway stage, deleted): all 35 units of the prepared network change by exactly
+  (32.7 - 18.4) x intensity / efficiency, both horizons optimal; a unit imported from the previous horizon keeps its
+  recorded price.
+- **Not in it**: California charges its price on imported power too, the model prices only plants inside the state
+  (generation can move to neighbours more easily than in reality); the market forecasts for Europe are about twice the
+  IEA's path by 2035 (ABN Amro, Citi about 190 to 200 EUR) and are not used; state prices in the 2024 runs. **No result
+  on disk has these prices.** Model doc: section "CO2 Prices".
+
+## Minimum load of fuel cells (2026-12-06)
+
+Fuel cells are always on: `min_load` 0.4 on the CSV rows `sofc` and `sofc-cc` (argued in the fuel cell section of the
+technology assumptions document and in `technology-assumptions/README.md`). No code change: the column becomes
+`conventional: <carrier>: p_min_pu` of the stage config (`palette.model_config`), which the fork sets on every
+generator of the carrier (`apply_conventional_attributes`), so a new unit produces at least 40 % of its built
+capacity in every hour and at most its availability of 90 %. Before, both rows were fully flexible, as in every
+result up to the run of 26 Nov.
+
+Test on Japan (one node, 24/7 CFE buyers, horizons 2030 and 2035, fixed cost factors `sofc: 0.2`, `egs: 3.0` so that
+fuel cells are built at all: at `sofc: 0.4` and geothermal at its CSV cost Japan builds none; the factors are not a
+scenario). Two throwaway stages, the same but for the floor, deleted after the test:
+
+| | without the floor | with the floor |
+|---|---|---|
+| buyers' fuel cells with capture, built 2030 | 4.82 GW | 5.05 GW |
+| their capacity factor 2030 / 2035 | 0.21 / 0.26 | 0.48 / 0.56 |
+| hours per year at zero output, 2030 | 4,770 | 0 |
+| lowest hourly output over capacity | 0 | 0.400 |
+| buyers' onshore wind, built 2030 | 9.27 GW | 5.48 GW |
+| grid's fuel cells without capture, built 2035 | 7.35 GW (CF 0.67) | 2.80 GW (CF 0.77) |
+| system cost 2030 / 2035, bn USD per year | 45.78 / 30.66 | 46.07 / 31.70 |
+
+What the test establishes: the buyers' copies carry the floor (`cfe.py` copies the grid twin's row), a unit carried
+into the next horizon keeps it (`add_brownfield`; the 2030 unit runs at or above 0.400 in 2035), both horizons solve
+to optimality without load shedding. What it does not: a multi-node region, and a fleet large against the lowest
+load. With the floor the buyers' fuel cells generate about 2.5 times as much (21 against 9 TWh in 2030), which also
+means 2.5 times the gas and the residual CO2 of the capture variant (REFACTOR_LATER item N).
+
+## Learning outcomes at 2040 (batch of 2026-12-06)
+
+Eleven cases that ask what a learning outcome would do, not how it comes about: the reference (no 24/7 CFE buyers)
+of 2040 for the seven archetypes, solved in one step from the calibrated 2024 system, with the advanced technologies
+at a given share of their investment cost in `technology_assumptions.csv`. Built on the fixed cost factors of the
+next section; one overlay per case, `overlay.<case>.yaml`:
+
+| case | geothermal | fuel cells | iron-air | Gen IV |
+|---|---|---|---|---|
+| `c100` | 1 | 1 | 1 | 1 |
+| `c50all` / `c30all` | 0.5 / 0.3 | 0.5 / 0.3 | 0.5 / 0.3 | 0.5 / 0.3 |
+| `c50egs` / `c30egs` | 0.5 / 0.3 | 1 | 1 | 1 |
+| `c50sofc` / `c30sofc` | 1 | 0.5 / 0.3 | 1 | 1 |
+| `c50iron` / `c30iron` | 1 | 1 | 0.5 / 0.3 | 1 |
+| `c50gen4` / `c30gen4` | 1 | 1 | 1 | 0.5 / 0.3 |
+
+- The fuel cell factor acts on the fuel cell part (4,100 USD/kW); the capture adder of 640 USD/kW stays, so the
+  variant with capture is at 57 % / 39 % of its cost. Geothermal: drilling and surface plant alike, at every site.
+- The same in every case: demand, retirements, grid limit and CO2 prices of 2040, fuel cells always on at 40 %,
+  everything since 2024 built in this one step. Comparable with each other, not with a year of the pathway.
+- `c100` takes its prepared inputs from `<R>-ref` and rebuilds what today's assumptions make outdated; the ten other
+  cases take theirs from `<R>-c100` (`catalyst: inputs_from: c100`), so `c100` runs first.
+- Run: `bash config-pypsa-earth/run.sh pathway:c100:SG,USW,USE,BR,IN,NWE,CN pathway:c50all:SG,... ...`, one
+  `pathway:<case>:<regions>` per case (fixed factors: no market step).
+
+## Fixed cost factors and single-year stages (overlay `egs80` as the pattern; 2026-12-05)
+
+A case study outside the learning loop: one country or region, one future year, the costs of the advanced
+technologies set by hand. Everything is in this directory; the fork is unchanged, because it only ever receives a
+cost table per year (`palette_costs`), and its first planning horizon is whatever year the list starts with.
+
+A case is one overlay file, run as `<R>-<name>`:
+
+```yaml
+inherit: ref                   # or cfe: the same case with the 24/7 CFE buyers
+scenario:
+  planning_horizons: [2040]    # one year: solved straight from the calibrated 2024 system
+catalyst:
+  inputs_from: ref             # prepared inputs copied from <R>-ref where that stage exists
+  learning: fixed              # no market step
+  cost_factors:                # CAPEX the model sees = CSV CAPEX x factor; not named = 1
+    egs: 0.2
+```
+
+```bash
+bash config-pypsa-earth/run.sh JP-egs80
+```
+
+- **`catalyst.cost_factors`** (`merge_config.py`, `cost_factors()`): the multiplier on the CAPEX of
+  `technology_assumptions.csv`, the same quantity as the `factor` column the market step writes (0.2 = 80 % cheaper;
+  above 1 is allowed). Keys are the learning pools and their components (`palette.py learning`): `egs` (`drilling`,
+  `plant`), `sofc` (`plant`; acts on the fuel cell part of `sofc` and `sofc-cc`, the capture adder keeps its CSV
+  cost), `iron-air` (`energy`), `nuclear-gen4` (`plant`). A number sets all components of a pool,
+  `egs: {drilling: 0.2, plant: 1.0}` one of them. With several horizons the same set holds for all, or one set per
+  year: `{2035: {egs: 0.5}, 2040: {egs: 0.2}}`. A name that is not a pool or component stops the run at the config.
+  The factor acts on CAPEX, exactly as a pathway's factor: the fixed O&M of a row from the CSV is a share of its
+  CAPEX and follows it, but an EGS site carries its own fixed O&M per kW from the supply curve, which no factor
+  changes. In the Japan test the annual fixed cost of the EGS sites at factor 0.5 was 1.62 to 1.71 times that at
+  0.2, not 2.5 times.
+- **`catalyst.learning: fixed`**: `scripts/clear_market.py fixed <name> <stage>` writes
+  `results/learning/<name>/market_<year>.csv` for the stage's horizons from the overlay (capacity columns at the
+  reference, header says so); `run.sh` calls it before every run of such a stage. The file is rewritten only when a
+  factor changed, and such a stage is always handed to Snakemake, so an edited factor re-solves exactly the
+  affected horizons. `clear_market.py init` / `step` refuse such a stage; `pathway:<name>:<R1>,<R2>` runs several
+  regions without the market step. The factors belong to the overlay, so all `<R>-<name>` stages share them.
+- **One planning horizon**: the year is the fork's first horizon (`solved_previous_horizon_elec`: no previous
+  network). The existing fleet minus the retirements up to that year, the plants under construction, the demand
+  table, the buyers' share and the grid limit of that year apply. **Everything built since 2024 is built in this
+  one step at this year's costs**, so the result is not the pathway's result of that year (there, 2040 inherits
+  what 2030 and 2035 built at their costs). Years need a demand table: 2025, 2030, ..., 2050.
+- **Inputs**: with `inputs_from: ref` the stage starts from a copy of `<R>-ref`'s prepared inputs
+  (`run.sh copy_parent`); the copied cost tables and brownfield networks of the stage's own years are removed, the
+  stage makes its own. Without `<R>-ref` on disk it builds its inputs itself.
+- **Any country** (`scripts/select_countries.py --country <CC>`): writes `config.<CC>.yaml` for one country on
+  its own, one node and islanded, from the template of its group (same cutout and clip box, `world_page: false`).
+  The table `data/row_countries.csv` is read, nothing is requested from the web. Then `prestage.sh <CC>`,
+  `run.sh <CC> <CC>-ref` (or the case directly; it then builds its own inputs). Refused: configs that exist and
+  were not written by this mode (JP, NZ, ZA, MA, SG, the archetype and group names), the three countries the
+  selection skipped, and US, CN, BR, IN (archetype stages; India at one node is `IN1`). The countries of North-West
+  Europe get the Europe cutout. A country below the selection's cut-off (in no group run) is written with a note
+  that its GADM file was not checked. Checked 2026-12-05: the ten group configs regenerate byte-identical from the
+  table, and `--country NZ` equals the hand-written `config.NZ.yaml` except for the clip box (the group's instead
+  of a hand-set one). Never put a country's own stage and its group into one learning market.
 
 ## 24/7 CFE catalyst (overlay `cfe`; 2026-11-08)
 

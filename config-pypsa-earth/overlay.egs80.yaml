@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: CC0-1.0
+#
+# Case "egs80" = the reference of 2040 with enhanced geothermal at 20 % of its cost in technology_assumptions.csv
+# (80 % cheaper) and every other advanced technology at its CSV cost. The pattern for cases with cost factors set by
+# hand and for single-year stages (README "Fixed cost factors and single-year stages"): copy this file, change the
+# name, the year and the factors, and run `bash config-pypsa-earth/run.sh <R>-<name>`.
+#   - planning_horizons of one year: that year is the first planning horizon, solved straight from the calibrated 2024
+#     system (existing fleet minus retirements up to the year, demand, buyers' share and grid limit of the year).
+#     Everything built since 2024 is built in this one step at this year's costs, unlike the year in the pathway.
+#     Several years work as well (solved in sequence); a table calibration/<year>/demand.csv must exist (2025, 2030, ..., 2050).
+#   - learning: fixed: no market step; cost_factors are written into results/learning/egs80/market_<year>.csv
+#     (scripts/clear_market.py fixed) and reach the cost table as the factors of a pathway do.
+#   - `inherit: cfe` instead of `ref` gives the same case with the 24/7 CFE buyers.
+inherit: ref
+
+scenario:
+  planning_horizons: [2040]
+
+catalyst:
+  inputs_from: ref     # prepared inputs (plant list, profiles, network) copied from <R>-ref where that stage exists (run.sh copy_parent)
+  learning: fixed
+  cost_factors:        # CAPEX the model sees = CSV CAPEX x factor (the `factor` column of a market file); not named = 1.
+                       # Keys: the learning pools egs, sofc (acts on the fuel cell part of sofc and sofc-cc), iron-air,
+                       # nuclear-gen4; a number for the whole pool or per component, e.g. egs: {drilling: 0.2, plant: 1.0};
+                       # per year with several horizons: {2035: {egs: 0.5}, 2040: {egs: 0.2}}
+    egs: 0.2
