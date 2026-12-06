@@ -320,6 +320,21 @@ def fit_component(obs, tech, component, floors, published):
                 raise ValueError(f"{tech}/{component}: assumptions column {col} does not match unit {unit}")
             model = {"z": None, "year": int(ta.at[tech, "currency_year"]), "c": float(ta.at[tech, col]),
                      "kind": "assumptions", "source": "config-pypsa-earth/technology-assumptions/technology_assumptions.csv"}
+            # `model_curve`: the model's own cost path, drawn from its reference capacity (existing + pipeline GW,
+            # the Q0 of config-pypsa-earth/scripts/clear_market.py) with the learning rate of the CSV
+            f = lambda c: float(ta.at[tech, c]) if ta.at[tech, c].strip() else 0.0
+            if spec.get("model_curve") and component != "energy" and f("learning_rate") > 0 and f("existing_gw") + f("pipeline_gw") > 0:
+                model["curve"] = {"z0": f("existing_gw") + f("pipeline_gw"), "rate": f("learning_rate"),
+                                  "doublings": float(spec["model_curve"].get("doublings", 6))}
+                # `with_adder: <row>`: a second path = this one plus the part of that row's CAPEX that does not
+                # learn (its capex_share_2 at learning_rate_2 = 0; the capture adder of sofc-cc)
+                other = spec["model_curve"].get("with_adder")
+                if other:
+                    g = lambda c: float(ta.at[other, c]) if ta.at[other, c].strip() else 0.0
+                    if not g("capex_share_2") or g("learning_rate_2") != 0:
+                        raise ValueError(f"{tech}: model_curve with_adder {other}: that row has no component at rate 0")
+                    model["curve"]["adder"] = {"row": other, "c": g(col) * g("capex_share_2"),
+                                               "what": ta.at[other, "learning_on_2"]}
     elif spec.get("show_model") == "baseline":
         param = {"plant": "investment", "energy": "investment_kwh", "power": "investment_kw"}[component]
         costs = pd.read_csv(IN_COSTS)

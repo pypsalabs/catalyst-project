@@ -14,6 +14,7 @@
 #   data/learning/manual.csv, floors.csv (hand-curated, referenced)
 #     -> build/learning/<tech>.json     points, fits and statistics per component
 #     -> build/learning_rates.csv       one row per (technology, component)
+#     -> build/sofc_model_rate.csv      fuel cells: what the model's learning rate is argued from (sofc_model_rate.py)
 #     -> figures/learning/<tech>.{png,pdf}, <tech>_sources.tex   experience-curve figures + clickable source line (see README "Learning curves")
 #
 # Run from misc-quarter1/technology-costs with the priam-myopic pixi env:
@@ -47,6 +48,7 @@ rule all:
         expand("figures/learning/h2-storage.{fmt}", fmt=FORMATS),
         SLIDE_FIGURES,
         "build/learning_rates.csv",
+        "build/sofc_model_rate.csv",
         LEARNING_FIGS,
 
 
@@ -165,6 +167,21 @@ rule learning_rates:
         mem_mb=500, runtime="5m",
     script:
         "fit_learning.py"
+
+
+# solid oxide fuel cell: the evidence the model's learning rate (lower than the fit) is argued from
+rule sofc_model_rate:
+    input:
+        fit="build/learning/sofc.json",
+        published="data/learning/schmidt2018_published.csv",
+        assumptions=config["learning"]["assumptions_csv"],
+        config="config.yaml",
+    output:
+        "build/sofc_model_rate.csv",
+    resources:
+        mem_mb=500, runtime="5m",
+    script:
+        "sofc_model_rate.py"
 
 
 # hydrogen store, storage step: two cost levels (tank = baseline, salt cavern), no series to fit

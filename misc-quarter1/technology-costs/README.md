@@ -403,7 +403,7 @@ subsidised, price targets set by the ministry for subsidy phase-out) at three
 to five times Bloom's cost per kW, so the level does not transfer and the rate
 is kept as a cross-check only. Way et al. (2022) contain no fuel-cell series
 (they forecast solar, wind, batteries and PEM electrolysers), and Schmidt's
-residential fuel-cell rate (16 ± 6 %) is the same ENE-FARM programme through
+residential fuel-cell rate (16 ± 2 %) is the same ENE-FARM programme through
 the Staffell & Green (2013) reconstruction.
 
 *Excluded.* The ENE-FARM PEFC series FY2009–2019 (a different stack; fitted on
@@ -424,6 +424,32 @@ were about 5,700 USD/kW in 2018–2019 and 4,100 USD/kW in 2020, the last year
 Bloom reported them). The audited filings are the better-documented source; the
 margin between Bloom's cost and a buyer's price is a separate assumption not
 included here.
+
+*Model rate (2026-12-04; `sofc_model_rate.py` -> `build/sofc_model_rate.csv`).* The
+model (`technology_assumptions.csv`) does not use the fitted 30 % but 18 %, and
+starts from a price (4,100 USD/kW, Bloom's product billings of 2020), so the red
+dashed line of the figure is the model's cost path from 1.4 GW (config
+`model_curve`) and the box names the fit. What the 18 % is argued from:
+(A) Way's method on the Bloom series (first differences) gives 32 % with a 95 %
+interval of 8 to 50 % (Student t, 6 degrees of freedom; 13 to 47 % with the normal
+approximation), so the series alone decides little. (B) Weighed by precision
+against one comparable technology at a time, the estimate becomes 16 %
+(Schmidt's residential fuel cells, exponent 0.245 ± 0.019), 17 % (PEM
+electrolysers of Way et al., 0.194 ± 0.090) or 21 % (Japan's residential SOFC
+units, own first-difference fit 0.311 ± 0.076); the standard errors are those of
+each fit and say nothing about how well a rate transfers between technologies.
+(C) Prices as a check: Wei, Smith & Sohn (2016) report Bloom quoting
+7,000–8,000 USD/kW while California's installed prices stood flat near
+10,000 USD/kW at about 100 MW; against 4,100 billed at 630 MW (2020) that is 18
+to 22 % per doubling in nominal dollars, and 31 to 37 % if the quote belongs to
+Bloom's fleet of end 2016 (235 MW), which the paper's date allows. Two values
+from two sources, no estimate. (D) NETL's mature 650 MW plant (1,116 USD2018/kW
+= 1,394 USD2024/kW without capture) is reached at 11 GW with 30 % and at 61 GW
+with 18 %; a rate that reaches it at 50 / 100 / 300 GW is 19 / 16 / 13 %. With
+capture (4,740 -> 2,032 USD2024/kW) the capture adder of 640 does not learn (CSV, 2026-12-05), so the
+plant with capture reaches NETL's cost at the same capacity as the one without
+(61 GW at 18 %, 11 GW at 30 %); the figure's dotted line is that path (config
+`model_curve: with_adder`). With the whole plant learning it was 27 GW at 18 %.
 
 *Caveats.* Bloom's series is one manufacturer's cost with a US-inflation
 adjustment; part of the 2021–2023 real decline is the 2022 supply-chain spike

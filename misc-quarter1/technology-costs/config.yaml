@@ -276,6 +276,10 @@ learning:
   # e.g. installation when the fitted series is a manufacturing cost; the line and label show the sum.
   # `model_label` fixes where the model-start label sits ("lower left", "upper right", ...; a mapping
   # gives it per component) instead of the automatic free-slot placement.
+  # `model_curve: {doublings: k}` (with show_model: assumptions) draws the model's own cost path instead of a flat
+  # line: from the CSV's existing + pipeline capacity with the CSV's learning rate over k doublings; the rate box then
+  # reads "fit of [1]" (for technologies whose model rate is not the fitted one). `with_adder: <CSV row>` adds a
+  # dotted line = that path plus the part of the named row's CAPEX that does not learn (capex_share_2 at rate 0).
   # `legend: false` drops the legend, e.g. where the only entries are two hollow vendor-target points.
   # `unit_subscript` names the carrier the kW/kWh on the axes refer to (default el; a mapping
   # gives it per component), e.g. H_2 for a hydrogen store, DC for IRENA's PV series.
@@ -304,6 +308,11 @@ learning:
                       analogy: {rate: 0.05, label: "CO2 capture units 2–7 % (Rubin 2015); fuel sets the LCOE floor"}}
     sofc:            {components: [plant], fit: {plant: [bloom-product-cost]}, secondary: {plant: [enefarm-sofc]},
                       show_model: assumptions, ylabel: "Product / equipment cost",   # 4,100 = Bloom billed price (meeting 2026-09-30);
+                      # the model's rate (CSV learning_rate, 18 % since 2026-12-04) is lower than the fit, so the red line is
+                      # the model's cost path from its reference capacity over this many doublings, and the box names the fit
+                      # with_adder: the dotted line = that path plus the capture adder of the row sofc-cc, which does
+                      # not learn (CSV learning_on_2 capture at rate 0, decided 2026-12-05)
+                      model_curve: {doublings: 6, with_adder: sofc-cc},
                       # with show_model: true the level fit at 1.4 GW + installation gives 2,495 (gap_fill.csv)
                       model_capacity: {value: 1.4, unit: GW, year: 2024, source: "Bloom Energy Form 10-K for FY2023",
                                        url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1664703&type=10-K",

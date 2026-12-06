@@ -22,7 +22,10 @@ value is the CSV's, translated to the fork's conventions:
   rows are flat unless a learning market file is given (results/learning/<market>/market_<year>.csv, written by
   config-pypsa-earth/scripts/clear_market.py between planning horizons): their CAPEX is then multiplied by the
   factor of their learning pool and component (storage: on the energy or power part; supply curves: per
-  component, the plain row = the sum of the learned components)
+  component, the plain row = the sum of the learned components). A component of a row that its pool's market
+  does not have keeps its CSV cost (factor 1): the capture adder of sofc-cc, learning_on_2 `capture` with
+  capex_share_2 = 640 / 4740, so its cost is 4100 x factor + 640 (palette.learning_pools checks that such a
+  component states a rate of 0)
 
 Standalone: python build_palette_costs.py <year> <techdata_year.csv> <techdata_base.csv> <out.csv> [ISO2 ...]
             [--market market_<year>.csv]
@@ -60,7 +63,8 @@ def read_market(path):
 
 
 def components(row):
-    """[(component, CAPEX share)] of a row's learning components (one, or two with capex_share_2)."""
+    """[(component, CAPEX share)] of a row's learning components (one, or two with capex_share_2; the second may
+    be a component that does not learn, see the module docstring)."""
     share_2 = palette.num(row, "capex_share_2", 0.0) if row.get("learning_on_2") else 0.0
     out = [(row.get("learning_on", "none"), 1.0 - share_2)]
     if row.get("learning_on_2"):

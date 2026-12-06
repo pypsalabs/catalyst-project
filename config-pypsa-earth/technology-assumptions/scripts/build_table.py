@@ -36,11 +36,13 @@ COLUMNS = ["technology", "label", "group", "kind", "in_default_mix", "capex_powe
 # fuel prices, capture_rate, availability = p_max_pu, min_load = p_min_pu, capex_share_2 = CAPEX share of the
 # learning_on_2 component, techdata_trajectory = technology-data row(s) shaping a mature row's cost path, color;
 # learning (config-pypsa-earth/scripts/clear_market.py): learning_pool = row whose cumulative capacity and cost factor
-# this row shares (sofc-cc -> sofc), reference_gw_2 = reference capacity of the learning_on_2 component when it learns
-# on a broader market than the row itself (EGS surface plant: global binary geothermal)
+# this row shares (sofc-cc -> sofc; its learning_on_2 component `capture` has rate 0 and keeps its CSV cost),
+# reference_gw_2 = reference capacity of the learning_on_2 component when it learns on a broader market than the row
+# itself (EGS surface plant: global binary geothermal)
 MODEL_COLUMNS = ["carrier", "model", "regions", "fuel", "capture_rate", "availability", "min_load", "capex_share_2",
                  "techdata_trajectory", "color", "learning_pool", "reference_gw_2"]
-# optional: a second learning rate on another component (EGS: drilling + plant), and reference_site = the site whose
+# optional: a second learning rate on another component (EGS: drilling + plant; SOFC with CC: plant + capture, the
+# capture part at rate 0), and reference_site = the site whose
 # CAPEX the row carries where the cost depends on the site (EGS: Fervo Cape Station; the CAPEX and LCOE cells are
 # marked with a dagger named in the caption), and section = the key of the section the row's table link jumps to when
 # it shares another row's section (SOFC with CC -> sofc; blank = its own technology key); missing columns are added blank
@@ -54,7 +56,7 @@ DISCOUNT_RATES = [0.02, 0.07]
 HOURS = 8760
 VOCAB = {"group": {"mature", "advanced"}, "kind": {"generation", "storage"}, "in_default_mix": {"yes", "no"},
          "learning_on": {"plant", "energy", "power", "drilling", "none"},
-         "learning_on_2": {"plant", "energy", "power", "drilling", ""},
+         "learning_on_2": {"plant", "energy", "power", "drilling", "capture", ""},
          "learning_basis": {"fitted", "analogy", "literature", "assumption", "decided", "exogenous", "none"},
          "model": {"profile", "firm", "tranches", "storage", "existing"},
          "fuel": {"gas", "coal", "lignite", "oil", "uranium", "haleu", "biomass", ""}}

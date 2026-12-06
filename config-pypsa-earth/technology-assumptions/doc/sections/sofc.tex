@@ -1,9 +1,22 @@
 \needspace{15\baselineskip}% room for the wrapped icon (it cannot break across pages)
 \subsection{Solid oxide fuel cell on gas (4,100~\$/kW; with carbon capture 4,740~\$/kW)}\label{sec:sofc}
 \techicon{sofc}{A solid oxide fuel cell stack: ceramic cells between interconnects; gas and air in, exhaust out.}
-A solid oxide fuel cell (SOFC; Figure~\ref{fig:icon-sofc}) turns natural gas into electricity electrochemically, at 59\,\% efficiency, and operates as baseload because it is not suited for ramping.
+A solid oxide fuel cell (SOFC; Figure~\ref{fig:icon-sofc}) turns natural gas into electricity electrochemically, at 59\,\% efficiency.
 Its exhaust is mostly CO$_2$ and water, so capture needs no solvent and is cheaper than after a turbine.
 Table~\ref{tab:costs} therefore carries the fuel cell without and with capture; only the latter fits a (near-)carbon-neutral system.
+
+\changedon
+The stack works at high temperature and wears with every cooling and reheating.
+Stacks tolerate around 60 thermal cycles over their life, a start from cold takes more than four hours, and shutdowns are to be avoided \citep{nousch2021,hanasaki2014}.
+The model therefore never switches a fuel cell off.
+In every hour a unit produces at least 40\,\% of its capacity and at most 90\,\%, its availability.
+The lower bound is the range that Bloom tested for its load-following product, with steps between 40 and 100\,\% of capacity \citep{bloom2024}.
+This is a vendor's test on a single unit; the 1.4~GW behind the cost series ran as baseload, and NETL assumes that its plant is dispatched whenever it is available \citep{netl2022}.
+The efficiency is constant over this range, in line with Bloom's 0.53 at 30\,\% load against 0.54 at full load.
+The plant with capture has the same bounds, although it is probably less flexible: NETL names the reformer, the air separation unit and the steam cycle as the limits of its part load and compares its turndown with that of a gasification plant with capture, a plant type with a high minimum load \citep{ieaghg2012}.
+Ramp rates are not limited, because the model's time step is three hours and Bloom reports load changes within this range in seconds, with supercapacitors covering a step up.
+Planned shutdowns and the wear from load cycling are not represented.
+\changedoff
 
 
 Without capture, the CAPEX of 4,100~\$/kW is Bloom Energy's average price per kW but includes a margin \citep{bloom10k}; the fitted product cost at today's 1.4~GW plus installation would be 2,495~\$/kW.
@@ -12,16 +25,47 @@ The additional cost for carbon capture have to be estimated.
 We here infer them from hypothetical 650~MW plants built from SOFC stacks by NETL \citep{netl2022}.
 There, capture adds 640~\$/kW (as the difference between a plant with and without CC 1,627 and 1,116~\$/kW) in 2018 dollars .
 The value 640~\$/kW results from the economies of scale of a large 650 MW plant, and is likely less what CC would cost for a smaller Bloom plant.
+\changed{%
+In NETL's plant, the fuel that leaves the fuel cell unused is burned with pure oxygen, and the CO$_2$ is dried, purified and compressed.
+The air separation unit that supplies the oxygen and the CO$_2$ purification unit account for nearly 80\,\% of the plant cost that capture adds.
+Both are standard industrial equipment, whose cost does not depend on how many fuel cells are built.
+NETL nevertheless prices the purification unit and the oxy-combustor as first of a kind and calls fuel cell and oxy-combustion unproven at commercial scale; we know of no fuel cell with capture in operation.
+The adder is therefore uncertain in both directions: first-of-a-kind pricing puts it above a mature cost, and the size of NETL's plant puts it below what smaller plants would pay.
+It is a candidate for a sensitivity run.
+}
 
-The learning rate is 30\,\%, fitted to Bloom's product cost (Figure~\ref{fig:sofc}) and extrapolated to the CC component; it rests on one vendor's record and is high compared with similar technologies.
-At this rate, the plant with capture reaches the cost of NETL's mature plant \citep{netl2022}, about 2,030~\$/kW in 2024 dollars, after about 2.4 doublings, near 7~GW of cumulative capacity.
+\changed{%
+The learning rate is 18\,\% per doubling of cumulative capacity, lower than the 30\,\% (24 to 36\,\%) that a fit to Bloom's product cost returns (Figure~\ref{fig:sofc}).
+That fit rests on one vendor, eight annual values and 2.5 doublings, and on a manufacturing cost, while the model applies its rate to a price.
+Two considerations set the lower value.
+First, comparable technologies learned more slowly: weighing the fit by its precision against residential fuel cells in Japan \citep{schmidt2018}, PEM electrolysers \citep{way2021} or Japan's residential solid oxide units (the purple line in the figure) gives 16, 17 and 21\,\%.
+Second, at 30\,\% the fuel cell would reach the cost of NETL's mature 650~MW plant \citep{netl2022}, about 1,390~\$/kW without capture in 2024 dollars, at 11~GW of cumulative capacity, eight times today's fleet; a rate that reaches it between 50 and 300~GW is 19 to 13\,\%.
+The value of 18\,\% lies inside both ranges.
+Prices do not contradict the value.
+Installed prices in California stayed near 10,000~\$/kW until 2014, in a market with a single supplier and incentives that may have supported prices \citep{wei2017}.
+From Bloom's quote of 7,000 to 8,000~\$/kW at that time, near 100~MW, to the 4,100~\$/kW billed in 2020 at 630~MW, the price fell by 18 to 22\,\% per doubling.
+This comparison has two values from two sources, and it gives 31 to 37\,\% if the quote belongs to Bloom's fleet of 2016, so it is a check and not an estimate.
+The capture part does not learn.
+Of the 4,740~\$/kW of the plant with capture, the rate applies to the fuel cell's 4,100~\$/kW, and the adder of 640~\$/kW stays constant (the dotted line in Figure~\ref{fig:sofc}).
+This follows the component-based method described by \citet{rubin2015}, in which each part of a plant learns at its own rate; the capture equipment gains its experience in other industries, not from fuel cells.
+Fuel cells with and without capture count towards the same cumulative capacity.
+The plant with capture thus reaches the cost of NETL's mature plant, about 2,030~\$/kW in 2024 dollars, at the same capacity as the plant without capture, near 61~GW after 5.4 doublings, and it cannot fall below 640~\$/kW.
+}
+
+\changed{%
+\citet{way2022} estimate Wright's law in first differences on market-wide cost series, carry the uncertainty of the exponent through as a distribution, and take deployment from scenarios.
+They have no fuel cell series: their nearest technology, PEM electrolysers, learns at 12.6\,\% \citep{way2021}, and their method applied to Bloom's series gives 32\,\% with a 95\,\% interval of 8 to 50\,\%, which contains our 18\,\%.
+Our model needs a single number where they use a distribution, because deployment is decided inside the optimisation and a high point estimate alone makes a technology win; we therefore use a value drawn towards comparable technologies and not the fit.
+}
 
 \begin{figure}[htbp]\centering
 \includegraphics[width=\textwidth]{../../../misc-quarter1/technology-costs/figures/learning/sofc.pdf}
 \caption{Fuel cell cost per kW against cumulative capacity.
 Filled and fitted: Bloom Energy product cost [1] \citep{bloom10k}.
 Hollow, for context: residential ENE-FARM units in Japan, as reconstructed by \citet{schmidt2018} [2] and from the official shipment statistics \citep{ace2025} for polymer-electrolyte [3] and solid oxide [4] units.
-Dashed red line: the model input.}\label{fig:sofc}
+\changed{The box gives the fit of [1].
+Dashed red line: the model's cost path, 18\,\% per doubling from 4,100~\$/kW at today's 1.4~GW.
+Dotted red line: the plant with capture, the same path plus 640~\$/kW that do not learn.}}\label{fig:sofc}
 \end{figure}
 
 The fixed O\&M is 5\,\% of CAPEX per year, the DEA's figure for fuel cells \citep{dea}.

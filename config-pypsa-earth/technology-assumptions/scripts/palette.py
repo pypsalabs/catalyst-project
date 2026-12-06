@@ -129,7 +129,11 @@ def learning_pools(rows):
     """Learning markets of the advanced palette: {pool: {"members": [technology, ...], "components": [...]}}.
 
     A pool is an advanced, buildable row with a learning rate > 0, together with the rows whose `learning_pool`
-    names it (sofc-cc -> sofc): their builds add up and they take the pool's cost factor. Each component is a dict
+    names it (sofc-cc -> sofc): their builds add up and they take the pool's cost factor on the components the
+    pool has. A member may carry a component of its own that does not learn (learning_on_2 with learning_rate_2 = 0
+    and its capex_share_2; sofc-cc: `capture`, the capture adder): that share keeps its CSV cost
+    (build_palette_costs.py). Any other component of a member that the pool does not have is an error, because
+    nothing would learn on it. Each component is a dict
     with `component` (learning_on / learning_on_2), `rate`, `share` (CAPEX share: 1 - capex_share_2 / capex_share_2),
     `unit` (GWh when the component is `energy`, else GW) and `reference` = the cumulative capacity behind the CSV
     CAPEX = existing_gw + pipeline_gw of the pool row (x duration_h for energy; decision 2026-10-14: the CSV CAPEX
@@ -169,6 +173,14 @@ def learning_pools(rows):
             raise ValueError(f"{r['technology']}: learning_pool {pool!r} is not a learning row ({sorted(pools)})")
         if r["model"] != by_key[pool]["model"]:
             raise ValueError(f"{r['technology']}: learning_pool {pool!r} has another model ({by_key[pool]['model']})")
+        of_pool = {c["component"] for c in pools[pool]["components"]}
+        for comp, rate_col in ((r.get("learning_on"), "learning_rate"), (r.get("learning_on_2"), "learning_rate_2")):
+            if not comp or comp == "none" or comp in of_pool:
+                continue
+            # a component the pool does not have keeps its CSV cost: allowed only when the CSV states a rate of 0
+            if r.get(rate_col, "") == "" or num(r, rate_col) != 0:
+                raise ValueError(f"{r['technology']}: component {comp!r} is not a component of its learning_pool "
+                                 f"{pool!r} ({sorted(of_pool)}); a component that does not learn needs {rate_col} = 0")
         pools[pool]["members"].append(r["technology"])
     return pools
 

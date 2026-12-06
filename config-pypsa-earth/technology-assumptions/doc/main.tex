@@ -55,6 +55,12 @@
 \definecolor{reflink}{RGB}{140,25,25}
 \usepackage[colorlinks=true,linkcolor=reflink,citecolor=reflink,urlcolor=reflink]{hyperref}
 \definecolor{techlink}{RGB}{0,70,140}
+% text changed and awaiting review is set in green with \changed{...}; remove the macro calls once it is accepted
+\definecolor{changed}{RGB}{0,120,60}
+\newcommand{\changed}[1]{{\color{changed}#1}}
+% the same without a group, for text beside a wrapped figure (a group would end the wrapping): \changedon ... \changedoff
+\newcommand{\changedon}{\color{changed}}
+\newcommand{\changedoff}{\normalcolor}
 \newcommand{\techlink}[2]{\hyperref[sec:#1]{\textcolor{techlink}{#2}}}
 % the icon of an advanced technology, beside the first paragraphs of its section: \techicon{key}{caption};
 % icons/<key>.svg drawn for this document (schematic, own work), icons/<key>.pdf converted from it with headless Chrome

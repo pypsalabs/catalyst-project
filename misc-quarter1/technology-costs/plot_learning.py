@@ -93,9 +93,20 @@ def label_minor_if_narrow(ax):
             axis.set_minor_formatter(FuncFormatter(lambda v, _: f"{v:g}" if v < 1 else f"{v:,.0f}"))
 
 
+def model_curve(comp):
+    """The model's own cost path (config `model_curve`): (z0, cost at z0, rate, doublings drawn), or None."""
+    m = comp.get("model") if MODEL_LINE else None
+    return (m["curve"]["z0"], m["c"], m["curve"]["rate"], m["curve"]["doublings"]) if m and m.get("curve") else None
+
+
 def rate_text(comp):
     """The one annotation: inferred learning rate with its uncertainty, or why there is none."""
     s, lv = comp["summary"], comp["level"]
+    if lv and lv.get("lr_lo") is not None and model_curve(comp):   # the model's rate differs from the fit: name the fit
+        span = f"{s['year_min']}–{s['year_max']}" if s["year_min"] else ""
+        return (f"fit of [1]: {pct(lv['lr'])} per doubling\n"
+                f"95 % confidence interval {pct(lv['lr_lo'])} to {pct(lv['lr_hi'])}\n"
+                f"n = {s['n']}, {s['doublings']:.1f} doublings, {span}")
     if not lv:
         return "no learning rate derivable"        # the legend says why the points do not qualify
     if lv.get("lr_lo") is None:
@@ -154,7 +165,24 @@ def draw_curve(ax, comp):
                      linestyle=(0, (5, 2)), zorder=4)
         ci = (f", {lv2['lr_lo']*100:.0f}–{lv2['lr_hi']*100:.0f} %" if lv2.get("lr_lo") is not None else "")
         handles.append((h, f"fit of [{sec['source']}] alone: {lv2['lr']*100:.0f} % per doubling{ci}"))
-    if MODEL_LINE and comp.get("model"):            # the line here, its label once the axis limits are set
+    mc = model_curve(comp)
+    if mc:                                          # the model's cost path: from its start with its learning rate
+        z0, c0, rate, k = mc
+        g = z0 * 2 ** np.linspace(0, k, 60)
+        ax.plot(g, c0 * (1 - rate) ** np.log2(g / z0), color="#c0392b", linestyle=(0, (5, 3)), linewidth=1.4, zorder=6)
+        ax.scatter([z0], [c0], marker="s", s=34, facecolors="white", edgecolors="#c0392b", linewidths=1.3, zorder=7)
+        ax.annotate(f"model: {c0:,.0f} {comp['unit']},\n"
+                    f"{pct(rate)} per doubling from {z0:,.3g} {comp['capacity_unit']}", (z0, c0), xytext=(7, 7), textcoords="offset points",
+                    color="#c0392b", fontsize=8, ha="left", va="bottom", linespacing=1.3, zorder=7, in_layout=False)
+        ad = comp["model"]["curve"].get("adder")
+        if ad:                                      # the same path plus a part that does not learn (config with_adder)
+            path = c0 * (1 - rate) ** np.log2(g / z0) + ad["c"]
+            ax.plot(g, path, color="#c0392b", linestyle=(0, (1, 2)), linewidth=1.4, zorder=6)
+            # label below both lines at their right end, where the panel is free
+            ax.annotate(f"dotted: with {ad['what']} (+ {ad['c']:,.0f} {comp['unit']}, no learning)", (g[-1], path[-1] - ad["c"]),
+                        xytext=(0, -7), textcoords="offset points", color="#c0392b", fontsize=8, ha="right", va="top",
+                        linespacing=1.3, zorder=7, in_layout=False)
+    elif MODEL_LINE and comp.get("model"):          # the line here, its label once the axis limits are set
         ax.axhline(comp["model"]["c"], color="#c0392b", linestyle=(0, (5, 3)), linewidth=1.2, zorder=6)
     if REFERENCE_LINES and comp["floor"]:
         f = comp["floor"]
@@ -192,19 +220,19 @@ def draw_curve(ax, comp):
     log_axis(ax, "x"); log_axis(ax, "y")
     grid(ax, log=True, axis="both")
     if len(z):
-        ax.set_xlim(z.min() / 2.5, z.max() * 2.5)
+        ax.set_xlim(z.min() / 2.5, max(z.max() * 2.5, mc[0] * 2 ** mc[3] * 1.6) if mc else z.max() * 2.5)
         ymin = min(c.min(), comp["floor"]["value"]) if REFERENCE_LINES and comp["floor"] else c.min()
         if MODEL_LINE and comp.get("model"):            # room for the rate box below a baseline line
             ymin = min(ymin, comp["model"]["c"] / (1.5 if comp["model"].get("z") else 2.5))
         ymax = max(c.max(), comp["model"]["c"]) if MODEL_LINE and comp.get("model") else c.max()
-        mps = [m["c"] for m in comp.get("model_points") or []]
+        mps = [m["c"] for m in comp.get("model_points") or []] + ([mc[1] * (1 - mc[2]) ** mc[3]] if mc else [])
         ymin, ymax = min([ymin] + mps), max([ymax] + mps)
         ax.set_ylim(*(CFG["learning"]["technologies"][fit["technology"]].get("ylim") or (ymin / 1.8, ymax * 1.8)))   # `ylim` in the config overrides
     else:
         ax.text(0.5, 0.5, "no cost-vs-capacity data collected", transform=ax.transAxes, ha="center", va="center",
                 fontsize=9, color="0.4", style="italic")
     label_minor_if_narrow(ax)
-    if MODEL_LINE and comp.get("model"):
+    if MODEL_LINE and comp.get("model") and not mc:
         # label the line where no point sits near it: one line at the right, the middle or the left, else
         # two lines just above it. The rate box (lower left) blocks the left when the line runs through it
         m = comp["model"]
